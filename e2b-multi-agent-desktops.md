@@ -208,8 +208,8 @@ Quick health check: `sbx.commands.run("curl -s localhost:9222/json/version")`.
 
 | | Hobby | Pro |
 |---|---|---|
-| Max vCPU / RAM | 8 / 8 GiB | 8+ / 8+ GiB |
-| Disk | 10 GiB | 20+ GiB |
+| Max vCPU / RAM | 8 / 8 GiB | 8+ / 8+ GiB (16 / 16 GiB on this project) |
+| Disk (free, per template build) | 10 GiB default, 25 max | 20 GiB default, 50 max via `minFreeDiskMb` |
 | Max continuous runtime | 1 hour | 24 hours |
 | Concurrent sandboxes | 20 | 100–1,100 |
 
