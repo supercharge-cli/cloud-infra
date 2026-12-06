@@ -106,4 +106,7 @@ async function ensureIndexes(database: Db): Promise<void> {
   });
   await database.collection('orders').createIndex({ razorpayOrderId: 1 }, { unique: true, sparse: true });
   await database.collection('users').createIndex({ id: 1 });
+  await database.collection('chat_mirror_messages').createIndex({ instanceId: 1, threadId: 1, id: 1 }, { unique: true });
+  await database.collection('chat_mirror_messages').createIndex({ instanceId: 1, seq: 1 });
+  await database.collection('chat_mirror_counters').createIndex({ instanceId: 1 }, { unique: true });
 }
