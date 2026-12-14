@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowDownRight, ArrowUpRight, BookOpen, CircleAlert, Layers3, Plus, TerminalSquare } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { BRAND } from "@/lib/brand";
 import {
@@ -1140,36 +1141,40 @@ export function Dashboard({ email }: { email: string }) {
   const selectedInst = instances.find((i) => i.id === selected);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-white">Workspace settings</h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Signed in as <span className="text-zinc-200">{email}</span> · plan{" "}
-            <span className="text-orange-400">{BRAND.plan.label}</span>
-          </p>
+    <div id="vectra-dashboard" className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-8 sm:pt-9">
+      <header className="relative isolate mb-7 overflow-hidden rounded-[1.75rem] border border-zinc-800 bg-[#111113] px-5 py-7 sm:px-9 sm:py-9">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,#f973162b,transparent_66%)]" />
+        <div className="flex flex-wrap items-end justify-between gap-5">
+          <div className="min-w-0">
+            <p className="mb-3 flex items-center gap-2 text-xs font-semibold tracking-[0.17em] text-orange-300 uppercase">
+              <TerminalSquare aria-hidden="true" size={16} /> Vectra Cloud Console
+            </p>
+            <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl">Your workspaces</h1>
+            <p className="mt-3 max-w-lg text-sm leading-6 text-zinc-300">Open a sandbox, build with your agents, and pick up where you left off.</p>
+          </div>
+          <Link href="/docs" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-4 text-sm font-medium text-zinc-100 hover:border-orange-500/60">
+            <BookOpen aria-hidden="true" size={15} /> Hosting docs <ArrowUpRight aria-hidden="true" size={14} />
+          </Link>
         </div>
-        <Link href="/docs" className="text-sm text-orange-400 hover:underline">
-          Hosting docs →
-        </Link>
+      </header>
+
+      <div aria-label="Workspace overview" className="mb-7 grid gap-3 sm:grid-cols-3">
+        <WorkspaceMetric label="Workspaces" value={loading ? "…" : String(instances.length)} />
+        <WorkspaceMetric label="Free slots available" value={loading ? "…" : String(freeQuota.available)} />
+        <WorkspaceMetric label="Signed in as" value={email} compact />
       </div>
 
       {error ? (
-        <div className="mb-4 rounded-lg border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">
-          {error}
-          <button
-            type="button"
-            className="ml-3 text-red-200 underline"
-            onClick={() => setError("")}
-          >
-            dismiss
-          </button>
+        <div role="alert" className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-red-900/60 bg-red-950/30 px-4 py-3 text-sm text-red-200">
+          <CircleAlert aria-hidden="true" size={18} className="shrink-0" />
+          <span className="min-w-0 flex-1 break-words">{error}</span>
+          <button type="button" className="min-h-9 rounded-lg px-2 font-medium underline" onClick={() => setError("")}>Dismiss</button>
         </div>
       ) : null}
 
-      {!loading && instances.length === 0 && <div className="mb-6 rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
+      {!loading && instances.length === 0 && <div className="mb-6 rounded-2xl border border-zinc-800 bg-[#111113] p-5 sm:p-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold text-white">Create sandbox</h2>
+          <div><h2 className="flex items-center gap-2 text-lg font-semibold text-white"><Plus aria-hidden="true" size={18} className="text-orange-300" /> Create a workspace</h2><p className="mt-1 text-sm text-zinc-400">Name your sandbox and choose its size.</p></div>
           <div className="flex items-center gap-2">
             {freeQuota.limit > 0 ? (
               <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
@@ -1228,8 +1233,9 @@ export function Dashboard({ email }: { email: string }) {
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="workspace name"
-            className="min-w-[200px] flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-white"
+            aria-label="Workspace name"
+            placeholder="e.g. my-first-workspace"
+            className="min-h-11 min-w-0 basis-full flex-1 sm:basis-52 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-white"
           />
           {freeQuota.available > 0 && planId === "hosting-2c4g" ? (
             <button
@@ -1274,18 +1280,18 @@ export function Dashboard({ email }: { email: string }) {
         </p>
       </div>}
 
-      <p className="mb-3 text-xs text-zinc-500">
-        Your sandboxes stay listed when{" "}
-        <span className="text-amber-400">paused</span> (idle) — open them
-        anytime and hit Resume. Only Destroy removes them.
-      </p>
-
       {loading ? (
-        <p className="text-zinc-500">Loading instances…</p>
-      ) : instances.length === 0 ? (
-        <p className="text-zinc-500">No instances yet. Create one above.</p>
-      ) : (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div role="status" className="grid gap-3 sm:grid-cols-2">
+          <span className="sr-only">Loading workspaces</span>
+          {[0, 1].map((n) => <div key={n} aria-hidden="true" className="h-32 rounded-2xl border border-zinc-800 bg-zinc-900/70 motion-safe:animate-pulse" />)}
+        </div>
+      ) : instances.length > 0 ? (
+        <section aria-labelledby="workspace-list-heading">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="workspace-list-heading" className="flex items-center gap-2 text-lg font-semibold text-white"><Layers3 aria-hidden="true" size={18} className="text-orange-300" /> Workspace list</h2>
+            <p className="text-xs text-zinc-400">Pausing a workspace keeps its files.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
           {instances.map((inst) => {
             const displayStatus = inst.liveState || inst.status;
             const isPaused =
@@ -1303,19 +1309,17 @@ export function Dashboard({ email }: { email: string }) {
               >
                 <button
                   type="button"
-                  onClick={() => loadDetail(inst.id)}
-                  className="w-full text-left"
+                  onClick={() => {
+                    void loadDetail(inst.id);
+                    requestAnimationFrame(() => document.getElementById("active-workspace")?.scrollIntoView({ block: "start" }));
+                  }}
+                  aria-expanded={selected === inst.id}
+                  className="group w-full min-w-0 rounded-lg text-left"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-white">
-                      {inst.name}
-                    </span>
-                    <StatusPill status={displayStatus} />
+                    <span className="min-w-0 break-words font-semibold text-white">{inst.name}</span>
+                    <span className="flex shrink-0 items-center gap-2"><StatusPill status={displayStatus} /><ArrowDownRight aria-hidden="true" size={16} className="text-zinc-400 group-hover:text-orange-300" /></span>
                   </div>
-                  <p className="mt-1 font-mono text-xs text-zinc-500">
-                    {inst.id}
-                    {inst.sandboxId ? ` · ${inst.sandboxId.slice(0, 12)}…` : ""}
-                  </p>
                   <p className="mt-2 text-xs text-zinc-400">
                     AI {inst.aiConfigured ? "✓" : "—"} · Chat{" "}
                     {inst.telegramConfigured
@@ -1387,11 +1391,16 @@ export function Dashboard({ email }: { email: string }) {
               </div>
             );
           })}
-        </div>
-      )}
+          </div>
+        </section>
+      ) : null}
 
       {selectedInst ? (
-        <div className="mt-8 space-y-6">
+        <section id="active-workspace" aria-labelledby="active-workspace-title" className="mt-9 min-w-0 scroll-mt-24 space-y-6">
+          <div className="border-b border-zinc-800 pb-4">
+            <p className="text-xs font-semibold tracking-[0.14em] text-orange-300 uppercase">Selected workspace</p>
+            <h2 id="active-workspace-title" className="mt-1 break-words text-2xl font-semibold tracking-tight text-white">{selectedInst.name}</h2>
+          </div>
           {!selectedInst.isFree &&
             (selectedInst.paid === false ||
               selectedInst.billingStatus === "past_due") && (
@@ -2252,7 +2261,7 @@ export function Dashboard({ email }: { email: string }) {
               </p>
             )}
           </div>
-        </div>
+        </section>
       ) : null}
 
       <style jsx global>{`
@@ -2269,6 +2278,15 @@ export function Dashboard({ email }: { email: string }) {
           border-color: rgb(249 115 22);
         }
       `}</style>
+    </div>
+  );
+}
+
+function WorkspaceMetric({ label, value, compact = false }: { label: string; value: string; compact?: boolean }) {
+  return (
+    <div className="min-w-0 rounded-2xl border border-zinc-800 bg-[#111113] px-4 py-3.5">
+      <p className="text-xs font-medium text-zinc-400">{label}</p>
+      <p className={compact ? "mt-1.5 break-all text-sm font-semibold text-zinc-100" : "mt-1 text-xl font-semibold tabular-nums text-zinc-100"}>{value}</p>
     </div>
   );
 }

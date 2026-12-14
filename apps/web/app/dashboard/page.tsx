@@ -19,7 +19,7 @@ export default async function DashboardPage({
   if (!user) {
     return (
       <div className="min-h-screen bg-black text-zinc-100">
-        <SiteHeader />
+        <SiteHeader initialUser={null} />
         <AuthForm mode="login" returnTo={returnTo} />
       </div>
     );
@@ -27,7 +27,7 @@ export default async function DashboardPage({
 
   return (
     <div className="min-h-screen bg-black text-zinc-100">
-      <SiteHeader />
+      <SiteHeader initialUser={{ id: user.id, email: user.email, role: user.role }} />
       <Dashboard email={user.email} />
     </div>
   );

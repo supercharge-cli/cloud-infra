@@ -27,8 +27,8 @@ export async function GET(req: Request, ctx: Ctx) {
   if (threadId) {
     const limit = limitRaw ? Number(limitRaw) : undefined;
     const before = beforeRaw ? Number(beforeRaw) : undefined;
-    if ((limitRaw && (!Number.isFinite(limit) || limit < 1)) ||
-        (beforeRaw && (!Number.isFinite(before) || before < 1))) {
+    if ((limit !== undefined && (!Number.isFinite(limit) || limit < 1)) ||
+        (before !== undefined && (!Number.isFinite(before) || before < 1))) {
       return NextResponse.json({ error: 'Invalid pagination' }, { status: 400 });
     }
     const page = await listMirrorMessages(gate.inst, threadId, { limit, before });

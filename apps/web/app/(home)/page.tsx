@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
+  Braces,
+  FolderOpen,
+  PanelTop,
   Bot,
   Cloud,
   Cpu,
@@ -15,6 +18,7 @@ import {
 } from 'lucide-react';
 import { BRAND } from '@/lib/brand';
 import { SiteHeader } from '@/components/site-header';
+import styles from './home.module.css';
 
 const features = [
   {
@@ -49,75 +53,67 @@ const features = [
   },
 ];
 
+const previews = [
+  { label: 'Agent', icon: Bot, title: 'Turn a prompt into working code', lines: ['You · Add a health check and test the API.', 'Vectra · Added GET /health and a regression test.', 'Result · 12 tests passed'] },
+  { label: 'Terminal', icon: Terminal, title: 'Work directly in the sandbox', lines: ['$ pwd', '/home/user/workspace', '$ npm test', 'PASS  12 tests passed'] },
+  { label: 'Files', icon: FolderOpen, title: 'See what your agent changed', lines: ['workspace/', '  src/routes/health.ts', '  tests/health.test.ts', '  package.json'] },
+] as const;
+
 export default function HomePage() {
-  const [prices, setPrices] = useState<{ inr: string; usd: string; days: number } | null>(null);
+  const [preview, setPreview] = useState(0);
+  const [plans, setPlans] = useState<Array<{ id: string; name: string; priceInr: number; priceUsd: number; periodDays: number }> | null>(null);
   useEffect(() => {
-    let cancelled = false;
-    fetch('/api/billing/config')
-      .then((res) => res.json())
+    const controller = new AbortController();
+    fetch('/api/billing/config', { signal: controller.signal })
+      .then((res) => res.ok ? res.json() : null)
       .then((data) => {
-        const plan = data?.plan;
-        if (!plan || cancelled) return;
-        setPrices({
-          inr: plan.currencies?.INR?.priceLabel || `₹${plan.priceInr}/mo`,
-          usd: plan.currencies?.USD?.priceLabel || `$${plan.priceUsd}/mo`,
-          days: plan.periodDays || 30,
-        });
+        if (!controller.signal.aborted) setPlans(Array.isArray(data?.plans) ? data.plans : []);
       })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
+      .catch(() => {
+        if (!controller.signal.aborted) setPlans([]);
+      });
+    return () => controller.abort();
   }, []);
 
   return (
     <div className="min-h-screen overflow-hidden bg-black text-zinc-100">
       <SiteHeader />
 
-      <section className="relative mx-auto max-w-7xl px-4 pb-24 pt-20 text-center md:pt-28">
-        <div className="pointer-events-none absolute left-1/2 top-10 h-[520px] w-[520px] -translate-x-1/2 rounded-full bg-orange-600/15 blur-[120px]" />
-
-        <div className="relative z-10">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/80 px-4 py-1.5 text-xs font-mono text-zinc-400">
-            <Cloud className="h-3.5 w-3.5 text-orange-500" />
-            Managed AI coding infrastructure
+      <section className={styles.hero} aria-labelledby="vectra-hero">
+        <div className={styles.grid} aria-hidden="true" />
+        <div className={styles.heroContent}>
+          <div className={styles.intro}>
+            <p className={styles.eyebrow}><Cloud aria-hidden="true" size={16} /> VECTRA CLOUD</p>
+            <h1 id="vectra-hero" className={styles.title}>A cloud workspace<br className="hidden xl:block" /> for <em>AI agents.</em></h1>
+            <p className={styles.lead}>Give your coding agent a sandbox with a real terminal, files, and browser. Start from the web and come back to the same workspace when you’re ready.</p>
+            <div className={styles.actions}>
+              <Link href={BRAND.signup} className={styles.primary}>Start for free <ArrowRight aria-hidden="true" size={17} /></Link>
+              <Link href={BRAND.docsHome} className={styles.secondary}>Read the docs</Link>
+            </div>
+            <p className={styles.note}>First workspace free <span aria-hidden="true">·</span> 2 vCPU / 4 GB</p>
           </div>
 
-          <h1 className="mb-6 text-5xl font-bold tracking-tight md:text-7xl">
-            <span className="bg-gradient-to-b from-white to-zinc-500 bg-clip-text text-transparent">
-              Cloud sandboxes for
-            </span>
-            <br />
-            <span className="text-orange-500">agents that ship</span>
-          </h1>
-
-          <p className="mx-auto mb-10 max-w-2xl text-lg text-zinc-400">
-            {BRAND.description} Sign up, create an instance, connect Telegram — done.
-          </p>
-
-          <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
-            <Link
-              href={BRAND.signup}
-              className="inline-flex items-center gap-2 rounded-full bg-orange-600 px-8 py-3.5 font-semibold text-white shadow-lg shadow-orange-600/25 transition hover:bg-orange-500"
-            >
-              Get started free
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href={BRAND.docsHome}
-              className="inline-flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900/80 px-8 py-3.5 font-semibold text-zinc-200 transition hover:border-orange-500/40"
-            >
-              Read the docs
-            </Link>
+          <div className={styles.preview}>
+            <div className={styles.previewHeader}>
+              <span><PanelTop aria-hidden="true" size={16} /> Vectra workspace</span>
+              <span className={styles.demoLabel}><i aria-hidden="true" /> Interactive demo</span>
+            </div>
+            <div className={styles.previewNav} role="group" aria-label="Choose a workspace preview">
+              {previews.map(({ label, icon: Icon }, index) => (
+                <button key={label} type="button" aria-pressed={index === preview} onClick={() => setPreview(index)}>
+                  <Icon aria-hidden="true" size={16} /> {label}
+                </button>
+              ))}
+            </div>
+            <div key={preview} className={styles.previewBody} aria-live="polite">
+              <h2>{previews[preview].title}</h2>
+              <div className={styles.codeBox}>
+                <span className={styles.codeLabel}><Braces aria-hidden="true" size={14} /> demo-workspace</span>
+                <pre>{previews[preview].lines.join('\n')}</pre>
+              </div>
+            </div>
+            <div className={styles.previewFooter}><span>Powered by Supercharge</span><span>Sample output</span></div>
           </div>
-
-          <p className="mt-6 text-sm text-zinc-600">
-            <span className="text-zinc-400">
-              {BRAND.plan.label}
-              {prices ? ` · ${prices.inr} or ${prices.usd}` : ''} · 1 free workspace ·{' '}
-              {prices ? `${prices.days} days` : '30 days'} after payment
-            </span>
-          </p>
         </div>
       </section>
 
@@ -136,7 +132,7 @@ export default function HomePage() {
             {features.map((f) => (
               <div
                 key={f.title}
-                className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-6 transition hover:border-orange-500/40"
+                className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-6 motion-safe:transition hover:border-orange-500/40 motion-safe:hover:-translate-y-0.5"
               >
                 <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-orange-500/10">
                   <f.icon className="h-6 w-6 text-orange-400" />
@@ -152,23 +148,24 @@ export default function HomePage() {
       <section className="border-t border-zinc-900 py-16">
         <div className="mx-auto max-w-3xl px-4 text-center">
           <h2 className="mb-3 text-3xl font-bold text-white">Pricing</h2>
-          <p className="mb-8 text-zinc-400">
-            One Supercharge workspace. Add as many agents as you want inside it.
+          <p className="mb-8 text-zinc-300">
+            Choose a sandbox size for your workspace. Your first workspace uses the free base size.
           </p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {[
-              ['2 vCPU · 4 GB', '₹199', '$2.29'],
-              ['4 vCPU · 8 GB', '₹399', '$4.59'],
-              ['8 vCPU · 8 GB', '₹599', '$6.79'],
-              ['16 vCPU · 16 GB', '₹1,199', '$13.49'],
-            ].map(([name, inr, usd]) => (
-              <div key={name} className="rounded-2xl border border-zinc-800 bg-zinc-950 p-6 text-left">
-                <p className="text-sm text-orange-400">{name}</p>
-                <p className="mt-2 text-2xl font-bold text-white">{inr}<span className="ml-2 text-lg text-zinc-400">{usd}</span></p>
-                <p className="mt-1 text-xs text-zinc-500">Billed monthly</p>
-              </div>
-            ))}
-          </div>
+          {plans === null ? (
+            <p role="status" className="text-sm text-zinc-400">Loading current prices…</p>
+          ) : plans.length ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {plans.map(({ id, name, priceInr, priceUsd, periodDays }) => (
+                <div key={id} className="rounded-2xl border border-zinc-800 bg-zinc-950 p-6 text-left">
+                  <p className="text-sm text-orange-300">{name}</p>
+                  <p className="mt-2 text-2xl font-bold text-white">₹{priceInr.toLocaleString('en-IN')}<span className="ml-2 text-lg text-zinc-300">${priceUsd.toFixed(2)}</span></p>
+                  <p className="mt-1 text-xs text-zinc-400">Per {periodDays} days</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-zinc-400">Prices couldn’t load. See the <Link href="/docs/billing" className="text-orange-300 underline">billing docs</Link> for plan details.</p>
+          )}
           <p className="mt-4 text-sm text-zinc-500">The first workspace on an account is free and uses the base size, 2 vCPU · 4 GB.</p>
           <Link
             href={BRAND.signup}

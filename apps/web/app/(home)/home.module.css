@@ -1,0 +1,35 @@
+.hero { position: relative; isolation: isolate; overflow: hidden; border-bottom: 1px solid #252529; background: #0b0b0d; }
+.grid { position: absolute; z-index: -1; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 79% 39%, #602d1d 0, transparent 54%), repeating-linear-gradient(90deg, #ffffff09 0 1px, transparent 1px 48px), repeating-linear-gradient(#ffffff09 0 1px, transparent 1px 48px); }
+.heroContent { max-width: 1220px; min-height: 570px; margin: auto; padding: clamp(3rem, 7vw, 6.5rem) clamp(1rem, 4vw, 3rem); display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; gap: clamp(2rem, 5vw, 5rem); }
+.intro, .preview { animation: arrive 530ms cubic-bezier(.2,.7,.2,1) both; }
+.eyebrow { display: inline-flex; gap: .6rem; align-items: center; color: #ffb795; font-size: .72rem; font-weight: 700; letter-spacing: .18em; }
+.title { margin: 1.15rem 0; color: #fafafa; font-weight: 650; font-size: clamp(2.5rem, 5.4vw, 5rem); line-height: 1.01; letter-spacing: -.06em; }
+.title em { font-style: normal; color: #ff9464; }
+.lead { max-width: 33rem; color: #babac2; font-size: clamp(1rem, 2vw, 1.16rem); line-height: 1.65; }
+.actions { display: flex; gap: .65rem; flex-wrap: wrap; margin-top: 1.6rem; }
+.primary, .secondary { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: .65rem; border-radius: .8rem; padding: 0 1rem; font-size: .9rem; font-weight: 700; transition: background-color .2s, border-color .2s; }
+.primary { color: #1d120d; background: #ff986c; }
+.primary:hover { background: #ffb190; }
+.secondary { color: #eeeef1; border: 1px solid #45454d; background: #17171b; }
+.secondary:hover { border-color: #ff986c; }
+.note { margin-top: 1rem; color: #a5a5ad; font-size: .82rem; }
+.note span { padding: 0 .3rem; color: #ff986c; }
+.preview { min-width: 0; overflow: hidden; border: 1px solid #57403a; border-radius: 1.35rem; background: #121215; box-shadow: 0 24px 75px #0007; animation-delay: 110ms; }
+.previewHeader, .previewFooter { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .45rem 1rem; padding: .85rem 1rem; border-bottom: 1px solid #303036; color: #f4f4f5; font-size: .8rem; font-weight: 600; }
+.previewHeader span, .codeLabel { display: inline-flex; align-items: center; gap: .5rem; }
+.demoLabel { color: #b9d9c4; }
+.demoLabel i { width: .44rem; height: .44rem; border-radius: 50%; background: #8ce1ad; }
+.previewNav { display: flex; gap: .35rem; padding: .55rem .7rem; border-bottom: 1px solid #303036; }
+.previewNav button { min-height: 44px; padding: .4rem clamp(.42rem, 1.5vw, .85rem); display: inline-flex; align-items: center; gap: .42rem; border: 1px solid transparent; border-radius: .55rem; cursor: pointer; color: #babac2; font-size: .83rem; white-space: nowrap; }
+.previewNav button:hover { background: #27272d; }
+.previewNav button[aria-pressed=true] { border-color: #7b4836; color: #ffd3c0; background: #35231e; }
+.previewBody { min-height: 225px; padding: 1rem; animation: arrive .27s ease-out both; }
+.previewBody h2 { margin-bottom: .7rem; color: #f4f4f5; font-size: .88rem; font-weight: 600; }
+.codeBox { min-height: 145px; border: 1px solid #2e2e35; border-radius: .75rem; background: #0b0b0e; color: #e2e2e7; padding: .75rem; }
+.codeLabel { color: #ffb897; font-family: monospace; font-size: .73rem; }
+.codeBox pre { margin-top: .6rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .77rem; line-height: 1.75; }
+.previewFooter { border-top: 1px solid #303036; border-bottom: 0; color: #aaaab3; font-size: .72rem; font-weight: 500; }
+@keyframes arrive { from { opacity: 0; transform: translateY(11px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 760px) { .heroContent { grid-template-columns: minmax(0, 1fr); min-height: 0; } }
+@media (max-width: 360px) { .previewNav button { gap: .25rem; font-size: .76rem; } .previewNav { padding-inline: .4rem; } }
+@media (prefers-reduced-motion: reduce) { .intro, .preview, .previewBody { animation: none; } .primary, .secondary { transition: none; } }
