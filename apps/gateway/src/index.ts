@@ -1,4 +1,5 @@
 import { singleFlight } from "./single-flight.js";
+import { resolveReattachedRuntime } from "./runtime-reattach.js";
 import {
   createServer,
   type IncomingMessage,
@@ -775,15 +776,21 @@ async function createSession(input: {
     }
   }
 
-  const runtime = normalizeRuntime(input.runtime);
+  const requestedRuntime = normalizeRuntime(input.runtime);
+  const previous = wantSandbox ? await Sandbox.getInfo(wantSandbox) : undefined;
+  // A caller that only knows the sandbox ID can reconnect first after a
+  // gateway rollout. Do not let that caller's legacy default redefine a VM.
+  const runtime = resolveReattachedRuntime(previous?.templateId, requestedRuntime, {
+    supercharge: [...Object.values(SANDBOX_TEMPLATE_IDS), ...Object.values(SANDBOX_TEMPLATES).map(sandboxTemplate)],
+    xibecode: [sandboxTemplate(runtimeProfiles.xibecode.template)],
+  });
   const profile = runtimeProfile(runtime);
   let sandbox: SandboxLike;
   let sandboxId: string;
   let actualStartedAt: number | null = null;
 
   if (wantSandbox) {
-    const prior = await Sandbox.getInfo(wantSandbox);
-    actualStartedAt = prior.state === "paused" ? Date.now() : null;
+    actualStartedAt = previous?.state === "paused" ? Date.now() : null;
     // Re-attach existing VM (filesystem + optional paused memory).
     // connect() resumes if paused; timeoutMs becomes the post-resume idle window.
     sandbox = (await Sandbox.connect(wantSandbox, {
