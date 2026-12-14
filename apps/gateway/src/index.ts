@@ -1,3 +1,4 @@
+import { singleFlight } from "./single-flight.js";
 import {
   createServer,
   type IncomingMessage,
@@ -578,7 +579,7 @@ async function probeWithSdkActivity(
   await session.sandbox.commands.run("true", { timeoutMs });
 }
 
-async function ensureSandboxRunning(session: SessionRecord): Promise<{
+async function ensureSandboxRunningUnshared(session: SessionRecord): Promise<{
   state: string;
   resumed: boolean;
 }> {
@@ -682,6 +683,10 @@ async function ensureSandboxRunning(session: SessionRecord): Promise<{
   session.updatedAt = Date.now();
   return { state, resumed };
 }
+
+// Coalesce wake, readiness and TTL refresh for simultaneous callers. Never
+// serve a previous readiness result when a later request arrives.
+const ensureSandboxRunning = singleFlight(ensureSandboxRunningUnshared);
 
 /** Extend idle TTL + enforce 23h continuous-run reset if needed. */
 async function touchSession(session: SessionRecord): Promise<void> {
