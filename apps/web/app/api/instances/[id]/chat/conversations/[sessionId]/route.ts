@@ -20,7 +20,7 @@ export async function GET(req: Request, ctx: Ctx) {
     const data = await vectraBotJson<{ messages?: Array<Record<string, unknown>>; hasMore?: boolean }>(res, 'Vectra conversation unavailable');
     const conversation: {
       botId: string; sessionId: string; hasMore: boolean;
-      messages: Array<{ id: string; role: string; content: string; kind?: unknown; tool?: unknown; request?: unknown; createdAt?: unknown; sensitive?: boolean; messageIndex?: number }>;
+      messages: Array<{ id: string; role: string; content: string; kind?: unknown; tool?: unknown; request?: unknown; createdAt?: unknown; sensitive?: boolean; clientId?: string; messageIndex?: number }>;
     } = {
       botId: selectedBot,
       sessionId,
@@ -29,6 +29,7 @@ export async function GET(req: Request, ctx: Ctx) {
         content: typeof row.text === 'string' ? row.text : typeof row.kind === 'string' && row.kind === 'tool'
           ? `[${String((row.tool as Record<string, unknown> | undefined)?.title || 'Tool result')}]` : '',
         kind: row.kind, tool: row.tool, request: row.request, createdAt: row.at,
+        clientId: typeof row.clientId === 'string' ? row.clientId : undefined,
       })).filter((row) => row.id && row.content),
       hasMore: data.hasMore === true,
     };
