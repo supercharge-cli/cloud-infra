@@ -75,7 +75,7 @@ http.server.HTTPServer(("127.0.0.1", ${port}), H).serve_forever()'
     assert.equal((readFileSync(join(dir, "sessions")).length > 0), true);
     assert.deepEqual(readFileSync(join(dir, "host-env-names"), "utf8").trim().split("\n"), [
       "VECTRABOT_CLOUD_TOKEN", "VECTRABOT_HOST_ADDR", "VECTRABOT_PIDFILE", "VECTRABOT_RUST_CHAT_BIN",
-      "VECTRABOT_RUST_CHAT_DB", "VECTRABOT_RUST_NORMAL_CHAT", "VECTRABOT_SESSION_FILE", "VECTRABOT_WORKSPACE",
+      "VECTRABOT_RUST_CHAT_DB", "VECTRABOT_RUST_NORMAL_CHAT", "VECTRABOT_SESSION_FILE", "VECTRABOT_UPDATE_LOCK", "VECTRABOT_WORKSPACE",
     ]);
     const upgraded = run(script, { ...env(99), VECTRABOT_WANT_SHA: "def" });
     assert.match(upgraded.stdout, /HOST_STARTED/, "a new binary digest restarts the host");

@@ -13,6 +13,7 @@ import { URL } from "node:url";
 import { Sandbox } from "e2b";
 import { WebSocketServer } from "ws";
 import { relayBrowserVnc } from "./browser-vnc.js";
+import { reconcileRuntime, updateIdle } from "./runtime-release.js";
 import { runtimeHasWork } from "./runtime-activity.js";
 import { cycleRequired, cycleThreshold, sandboxRunStartedAt, runContinuousCycle } from "./continuous-run.js";
 import { LifecycleStore, type LifecycleRecord } from "./lifecycle-store.js";
@@ -2834,8 +2835,25 @@ setInterval(() => {
       const response = await superchargeDaemonFetch(session, "/v1/status", {
         signal: AbortSignal.timeout(5_000),
       });
-      if (response.ok && runtimeHasWork(await response.json())) {
+      if (!response.ok) return;
+      const status = await response.json();
+      if (runtimeHasWork(status)) {
         await refreshSandboxTimeout(session);
+      } else if (updateIdle(status)) {
+        const { sandbox, sandboxId, sessionId } = session;
+        const commands = sandbox.commands;
+        if (!commands) return;
+        await reconcileRuntime({
+          id: sandboxId,
+          idle: async () => {
+            if (session.sandbox !== sandbox || migrationLocks.has(sessionId) || session.cycleResetting) return false;
+            if ((await Sandbox.getInfo(sandboxId)).state !== "running") return false;
+            const check = await superchargeDaemonFetch(session, "/v1/status", { signal: AbortSignal.timeout(5000) });
+            return check.ok && updateIdle(await check.json());
+          },
+          run: async command => String((await commands.run(command, { user: "user", timeoutMs: 120000 })).stdout || ""),
+          write: (path, bytes) => writeSandboxBytes(sandbox, path, bytes),
+        }).catch(() => console.warn("[runtime] update failed", sandboxId));
       }
     })().catch((error) => {
       console.warn(`[vectra-gateway] activity check failed sandbox=${session.sandboxId}: ${(error as Error).message}`);
