@@ -153,7 +153,7 @@ void main() {
       'url': 'https://example.com',
       'label': 'Open example.com',
     }));
-    expect(s.usingLabel, 'Vectra is using Browser');
+    expect(s.usingLabel, 'Vectra is using Agent computer');
     expect(s.usingDetail, 'https://example.com');
     s.dispose();
   });

@@ -128,120 +128,129 @@ class _DesktopChatWorkspaceState extends State<DesktopChatWorkspace> {
 
   Widget _computerPane() => ListenableBuilder(
     listenable: widget.computer,
-    builder: (context, _) {
-      final state = widget.computer;
-      return ColoredBox(
-        color: Vc.surface,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-              child: Row(
-                children: [
-                  SegmentedButton<String>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(
-                        value: 'terminal',
-                        icon: Icon(Icons.terminal, size: 16),
-                        label: Text('Terminal'),
+    builder: (context, _) => LayoutBuilder(
+      builder: (context, constraints) {
+        final state = widget.computer;
+        final compactControls = constraints.maxWidth < 620;
+        return ColoredBox(
+          color: Vc.surface,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(
+                            value: 'terminal',
+                            icon: const Icon(Icons.terminal, size: 16),
+                            label: Text(compactControls ? 'Term' : 'Terminal'),
+                          ),
+                          ButtonSegment(
+                            value: 'browser',
+                            icon: const Icon(
+                              Icons.desktop_windows_outlined,
+                              size: 16,
+                            ),
+                            label: Text(
+                              compactControls ? 'Computer' : 'Agent computer',
+                            ),
+                          ),
+                          ButtonSegment(
+                            value: 'preview',
+                            icon: const Icon(Icons.language, size: 16),
+                            label: const Text('Preview'),
+                          ),
+                        ],
+                        selected: {state.tab},
+                        onSelectionChanged: (selection) =>
+                            state.tab = selection.first,
                       ),
-                      ButtonSegment(
-                        value: 'browser',
-                        icon: Icon(Icons.desktop_windows_outlined, size: 16),
-                        label: Text('Agent computer'),
+                    ),
+                    IconButton(
+                      tooltip: 'Hide computer (Ctrl+J)',
+                      onPressed: widget.onCloseComputer,
+                      icon: const Icon(Icons.close, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: state.isPreview
+                    ? widget.preview ??
+                          const Center(
+                            child: Text(
+                              'No preview yet',
+                              style: TextStyle(color: Vc.muted),
+                            ),
+                          )
+                    : state.isBrowser
+                    ? widget.browser ??
+                          ComputerBrowserView(state: state, compact: false)
+                    : ComputerTerminalView(state: state, compact: false),
+              ),
+              const Divider(height: 1),
+              if (state.tab == 'terminal')
+                Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _command,
+                          enabled: !_running,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 13,
+                          ),
+                          decoration: const InputDecoration(
+                            hintText: 'Run a command in the workspace…',
+                            prefixText: '\$ ',
+                            isDense: true,
+                          ),
+                          onSubmitted: (_) => unawaited(_run()),
+                        ),
                       ),
-                      ButtonSegment(
-                        value: 'preview',
-                        icon: Icon(Icons.language, size: 16),
-                        label: Text('Preview'),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        tooltip: 'Run command',
+                        onPressed: _running ? null : _run,
+                        icon: const Icon(Icons.play_arrow, color: Vc.greenSoft),
                       ),
                     ],
-                    selected: {state.tab},
-                    onSelectionChanged: (selection) =>
-                        state.tab = selection.first,
                   ),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: 'Hide computer (Ctrl+J)',
-                    onPressed: widget.onCloseComputer,
-                    icon: const Icon(Icons.close, size: 18),
+                )
+              else if (state.isBrowser && widget.browser == null)
+                Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          state.live
+                              ? 'Watching the AI browser live'
+                              : 'Waiting for browser activity',
+                          style: const TextStyle(color: Vc.muted, fontSize: 12),
+                        ),
+                      ),
+                      if (widget.onManualControl != null)
+                        OutlinedButton.icon(
+                          onPressed: widget.onManualControl,
+                          icon: const Icon(Icons.ads_click, size: 16),
+                          label: const Text('Take over'),
+                        ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: state.isPreview
-                  ? widget.preview ??
-                        const Center(
-                          child: Text(
-                            'No preview yet',
-                            style: TextStyle(color: Vc.muted),
-                          ),
-                        )
-                  : state.isBrowser
-                  ? widget.browser ??
-                        ComputerBrowserView(state: state, compact: false)
-                  : ComputerTerminalView(state: state, compact: false),
-            ),
-            const Divider(height: 1),
-            if (state.tab == 'terminal')
-              Padding(
-                padding: const EdgeInsets.all(10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _command,
-                        enabled: !_running,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 13,
-                        ),
-                        decoration: const InputDecoration(
-                          hintText: 'Run a command in the workspace…',
-                          prefixText: '\$ ',
-                          isDense: true,
-                        ),
-                        onSubmitted: (_) => unawaited(_run()),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      tooltip: 'Run command',
-                      onPressed: _running ? null : _run,
-                      icon: const Icon(Icons.play_arrow, color: Vc.greenSoft),
-                    ),
-                  ],
                 ),
-              )
-            else if (state.isBrowser && widget.browser == null)
-              Padding(
-                padding: const EdgeInsets.all(10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        state.live
-                            ? 'Watching the AI browser live'
-                            : 'Waiting for browser activity',
-                        style: const TextStyle(color: Vc.muted, fontSize: 12),
-                      ),
-                    ),
-                    if (widget.onManualControl != null)
-                      OutlinedButton.icon(
-                        onPressed: widget.onManualControl,
-                        icon: const Icon(Icons.ads_click, size: 16),
-                        label: const Text('Take over'),
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      );
-    },
+            ],
+          ),
+        );
+      },
+    ),
   );
 }
 
