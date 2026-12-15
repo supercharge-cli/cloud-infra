@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { proxyInbox, requireChatInstance } from '@/lib/app-chat';
+import { requireChatInstance } from '@/lib/app-chat';
 import { prepareBotRequest } from '@/lib/bot-routing';
+import { vectraBot, vectraBotFetch, vectraBotJson } from '@/lib/vectra-bot-api';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -16,15 +17,15 @@ export async function POST(req: Request, ctx: Ctx) {
   try {
     const rejected = await prepareBotRequest(gate.inst, body.botId, body.chatId);
     if (rejected) return rejected;
-    const res = await proxyInbox(gate.inst, '/v1/chat/steer', {
+    const bot = await vectraBot(gate.inst, body.botId);
+    if (!bot.tasks?.some((task) => task.threadId === body.chatId)) return NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
+    const res = await vectraBotFetch(gate.inst, `/api/bots/${encodeURIComponent(body.botId)}/messages`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text: body.text.trim(), botId: body.botId, chatId: body.chatId }),
+      body: JSON.stringify({ text: body.text.trim(), threadId: body.chatId }),
     });
-    return new NextResponse(await res.text(), {
-      status: res.status,
-      headers: { 'content-type': 'application/json' },
-    });
+    const accepted = await vectraBotJson<{ queued?: boolean }>(res, 'Vectra did not accept the message');
+    return NextResponse.json({ ok: true, steered: true, queued: accepted.queued === true });
   } catch (error) {
     return NextResponse.json({ error: (error as Error).message }, { status: 502 });
   }

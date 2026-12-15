@@ -90,19 +90,21 @@ test('GitHub archive recovery keeps customization and cannot be archived again',
   assert.equal(edited.name,'My GitHub');assert.equal((await api.getBot(instance,'github')).icon,'🤖');
 });
 
-test('sync publishes Chief and GitHub together without another VM', async () => {
+test('sync publishes Chief and GitHub profiles through the Vectra host', async () => {
   const {api} = fixture();
   const source = readFileSync(new URL('./bot-service.ts',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/export /g,'');
   const js = ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
-  const payloads:any[] = [];
-  const sync = new Function('listBots','exposedBot','ensureBotCapability','proxyInbox',`${js};return syncBots;`)(
-    api.listBots,api.exposedBot,async () => 'capability',async (_:any, path:string, options:any) => {
-      assert.equal(path,'/v1/app/bots/sync');payloads.push(JSON.parse(options.body));return {ok:true};
-    });
+  const hostWrites:any[] = [];
+  const sync = new Function('listBots','exposedBot','ensureBotCapability','proxyInbox','vectraBotFetch','vectraBotJson',`${js};return syncBots;`)(
+    api.listBots,api.exposedBot,async () => 'capability',async () => { throw new Error('Vectra sync must not use the Supercharge daemon'); }, async (_:any, path:string, options:any) => {
+      if (path === '/api/bots' && !options) return {ok:true, bots:[]};
+      hostWrites.push({path, body:JSON.parse(options.body), method:options.method});
+      return {ok:true, bot:{id:JSON.parse(options.body).id}};
+    }, async (response:any) => response);
   await sync(instance);
-  assert.equal(payloads.length,1);
-  assert.deepEqual(payloads[0].bots.map((bot:any) => bot.id),['main','github']);
-  assert.equal(payloads[0].bots[0].name,'Chief');
+  assert.deepEqual(hostWrites.map((row:any) => row.path),['/api/bots','/api/bots']);
+  assert.deepEqual(hostWrites.map((row:any) => row.body.id),['main','github']);
+  assert.equal(hostWrites[0].body.instructions,api.CHIEF_INSTRUCTIONS);
 });
 
 test('arbitrary creates cannot allocate reserved bot identities', async () => {

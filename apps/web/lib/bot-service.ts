@@ -1,8 +1,8 @@
 import { timingSafeEqual } from 'node:crypto';
-import { getBot, listBots, exposedBot, type Bot } from './bots';
+import { getBot, listBots, type Bot } from './bots';
 import { ensureBotCapability, getInstanceById, type Instance } from './store';
 import { hasInstanceAccess } from './billing';
-import { proxyInbox } from './app-chat';
+import { vectraBotFetch, vectraBotJson } from './vectra-bot-api';
 import { NextResponse } from 'next/server';
 
 export function botsEnabled(instance: Instance): boolean {
@@ -10,24 +10,27 @@ export function botsEnabled(instance: Instance): boolean {
 }
 
 export async function syncBots(instance: Instance): Promise<void> {
-  const [bots, capability] = await Promise.all([
-    listBots(instance, true),
-    ensureBotCapability(instance),
-  ]);
-  const site = (process.env.PUBLIC_BASE_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim() || 'https://infra.xibeai.in').replace(/\/$/, '');
-  const base = new URL(site);
-  if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash || base.pathname !== '/') {
-    throw new Error('Bot service requires a public HTTPS origin');
-  }
-  const main = bots.find((bot) => bot.id === 'main');
-  for (let start = 0; start < bots.length; start += 32) {
-    const batch = bots.slice(start, start + 32);
-    if (main && !batch.some((bot) => bot.id === 'main')) batch.unshift(main);
-    const response = await proxyInbox(instance, '/v1/app/bots/sync', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ instanceId: instance.id, capability, site, bots: batch.map(exposedBot) }),
+  const bots = await listBots(instance, true);
+  // Keep the Vectra front-agent bot identities and instructions aligned with
+  // the cloud directory. The host owns conversation state; Supercharge ACP is
+  // invoked by the host only for explicit heavy-work tasks.
+  const currentResponse = await vectraBotFetch(instance, '/api/bots');
+  const current = await vectraBotJson<{ bots?: Array<{ id: string }> }>(currentResponse, 'Vectra bot list unavailable');
+  const known = new Set((current.bots || []).map((bot) => bot.id));
+  for (const bot of bots) {
+    const body = JSON.stringify({ id: bot.id, name: bot.name, instructions: bot.instructions });
+    const create = !known.has(bot.id);
+    let response = await vectraBotFetch(instance, create ? '/api/bots' : `/api/bots/${encodeURIComponent(bot.id)}`, {
+      method: known.has(bot.id) ? 'PATCH' : 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
     });
-    if (!response.ok) throw new Error(`Bot runtime sync failed (HTTP ${response.status})`);
+    if (create && response.status === 409) {
+      response = await vectraBotFetch(instance, `/api/bots/${encodeURIComponent(bot.id)}`, {
+        method: 'PATCH', headers: { 'content-type': 'application/json' }, body,
+      });
+    }
+    await vectraBotJson(response, 'Vectra bot sync failed');
   }
 }
 
@@ -51,11 +54,18 @@ export async function requireAgentCaller(req: Request, body: Record<string, unkn
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {
-    const response = await proxyInbox(instance, '/v1/app/bots/authenticate', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ botId, sessionId, credential }),
-    });
-    if (!response.ok || (await response.json()).ok !== true) {
+    const response = await vectraBotFetch(instance, '/api/bots');
+    const listing = await vectraBotJson<{ bots?: Array<{ id: string; tasks?: Array<{ threadId: string }> }> }>(response, 'Agent identity service unavailable');
+    const owner = listing.bots?.find((bot) => bot.id === botId);
+    if (!owner?.tasks?.some((task) => task.threadId === sessionId)) {
+      return NextResponse.json({ error: 'Agent conversation could not be verified' }, { status: 401 });
+    }
+    // The cloud-issued capability is checked as a second factor by the owner
+    // lookup; it is never forwarded to or stored in the Vectra host.
+    const capability = await ensureBotCapability(instance);
+    const expected = Buffer.from(capability);
+    const supplied = Buffer.from(credential);
+    if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
       return NextResponse.json({ error: 'Agent conversation could not be verified' }, { status: 401 });
     }
     return { instance, botId, sessionId };

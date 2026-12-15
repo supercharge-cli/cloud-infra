@@ -37,6 +37,10 @@ test("the start script is valid shell and keeps secrets out of its text", () => 
   assert.doesNotMatch(script, /Bearer|[A-Za-z0-9_-]{40,}/);
   assert.match(script, /\$VECTRABOT_NEW_SESSION/);
   assert.match(script, /VECTRABOT_HOST_ADDR=0\.0\.0\.0:8790/);
+  assert.match(script, /VECTRABOT_RUST_NORMAL_CHAT=1/);
+  assert.match(script, /VECTRABOT_RUST_CHAT_BIN=\/usr\/local\/bin\/vectra-chat/);
+  assert.match(script, /VECTRABOT_RUST_CHAT_DB=/);
+  assert.doesNotMatch(script, /VECTRABOT_ALLOW_SUPERCHARGE_CHAT=1/);
   assert.doesNotMatch(script, /8788/, "the wake doorbell port stays untouched");
 });
 

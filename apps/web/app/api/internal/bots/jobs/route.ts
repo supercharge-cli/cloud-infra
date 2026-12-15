@@ -24,8 +24,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Unsupported action' }, { status: 400 });
   }
   try {
-    const { job } = await createBotJob(instance, body.botId, body.prompt, body.requestId, { botId, sessionId });
     await syncBots(instance);
+    const { job } = await createBotJob(instance, body.botId, body.prompt, body.requestId, { botId, sessionId });
     await deliverBotJob(instance, job);
     return NextResponse.json({ jobId: job.id, botId: job.recipientBotId,
       sessionId: job.sessionId, status: job.status, resultDelivery: 'automatic', originSessionId: sessionId }, { status: 202 });

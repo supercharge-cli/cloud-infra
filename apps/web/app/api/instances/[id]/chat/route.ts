@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { proxyInbox, requireChatInstance } from '@/lib/app-chat';
-import { activeBotChat, prepareBotRequest } from '@/lib/bot-routing';
+import { requireChatInstance } from '@/lib/app-chat';
+import { prepareBotRequest } from '@/lib/bot-routing';
+import { vectraBotFetch, vectraBotJson, vectraThread } from '@/lib/vectra-bot-api';
 
 export const maxDuration = 300;
 
@@ -20,20 +21,24 @@ export async function POST(req: Request, ctx: Ctx) {
   }
 
   try {
+    const botId = typeof body.botId === 'string' && body.botId ? body.botId : 'main';
+    if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 64_000) {
+      return NextResponse.json({ error: 'Message text is required' }, { status: 400 });
+    }
+    const clientId = typeof body.clientId === 'string' ? body.clientId : '';
+    if (clientId && !/^[A-Za-z0-9_-]{1,128}$/.test(clientId)) return NextResponse.json({ error: 'Invalid message ID' }, { status: 400 });
     const missingChat = body.chatId == null || body.chatId === '';
-    if (typeof body.botId === 'string' && missingChat) body.chatId = await activeBotChat(gate.inst, body.botId);
-    const rejected = await prepareBotRequest(gate.inst, body.botId, body.chatId, { sync: true, allowLegacyChatId: true });
+    if (missingChat) body.chatId = await vectraThread(gate.inst, botId);
+    body.botId = botId;
+    const rejected = await prepareBotRequest(gate.inst, botId, body.chatId, { sync: true });
     if (rejected) return rejected;
-    const res = await proxyInbox(gate.inst, '/v1/chat', {
+    const res = await vectraBotFetch(gate.inst, `/api/bots/${encodeURIComponent(botId)}/messages`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ text: body.text.trim(), threadId: body.chatId, ...(clientId ? { clientId } : {}) }),
     });
-    const text = await res.text();
-    return new NextResponse(text, {
-      status: res.status,
-      headers: { 'content-type': res.headers.get('content-type') || 'application/json' },
-    });
+    const data = await vectraBotJson<{ threadId?: string; queued?: boolean }>(res, 'Vectra could not accept the message');
+    return NextResponse.json({ ...data, accepted: true });
   } catch (e) {
     return NextResponse.json(
       { error: (e as Error).message || 'Inbox unreachable' },

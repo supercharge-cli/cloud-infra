@@ -153,7 +153,7 @@ export function AgentChats({ workspace, onSettings }: { workspace: Workspace; on
     setSending(true); setError('');
     if (!retrying) { setMessages((rows) => [...rows, { id, text, createdAt: Date.now(), pending: true, baseline: rows.filter((row) => !row.senderBotId && row.text === text).length }]); setDrafts((all) => ({ ...all, [selected]: '' })); }
     try {
-      await json(group ? `${base}/group` : `${base}/chat`, { method: 'POST', body: JSON.stringify(group ? { text, requestId: id, mentions: tagged } : { text, botId: selected, chatId: thread }) });
+      await json(group ? `${base}/group` : `${base}/chat`, { method: 'POST', body: JSON.stringify(group ? { text, requestId: id, mentions: tagged } : { text, botId: selected, chatId: thread, clientId: id }) });
       if (generation.current !== selection) return;
       setRetry(null); setMentions([]); setMentionOpen(false);
       refreshAfterSend.current();

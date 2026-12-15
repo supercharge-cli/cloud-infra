@@ -20,6 +20,7 @@ import { pluginRuntimeCommand } from "./plugin-runtime-update.js";
 import { githubMcpTokenCommand } from "./github-token-read.js";
 import { deleteAfterKill, killWithPreStop, prepareMigration } from "./pre-stop.js";
 import { HOST_BIN, HOST_PORT, HOST_DIR, hostDigestCommand, hostStartScript, loadHostBinary, validLabel, validSessionToken } from "./vectrabot-host.js";
+import { isVectrabotApiMethodAllowed } from "./vectrabot-api.js";
 
 type SandboxLike = {
   sandboxId?: string;
@@ -1614,7 +1615,7 @@ const server = createServer(async (req, res) => {
         sessions: sessions.size,
         hasE2BKey: Boolean(process.env.E2B_API_KEY),
         authRequired: Boolean(authToken),
-        capabilities: { browserVncTicketRelay: true },
+        capabilities: { browserVncTicketRelay: true, vectrabotApiBridge: true },
         lifecycle: {
           onTimeout: lifecycleOnTimeout,
           autoResume: lifecycleAutoResume,
@@ -2397,6 +2398,67 @@ const server = createServer(async (req, res) => {
         port: Math.floor(requestedPort),
         host,
       });
+      return;
+    }
+
+    // Server-side, authenticated bridge from the Vercel app to the Vectra
+    // workspace host. Keep the destination fixed to the sandbox's host port;
+    // callers cannot supply a URL or arbitrary host path.
+    const vectraApiMatch = url.pathname.match(
+      /^\/sessions\/([^/]+)\/vectrabot-api(\/api\/(?:bots(?:\/[^/]+(?:\/(?:messages|interrupt|tasks(?:\/[^/]+)?|profile|settings))?)?|threads\/[^/]+\/(?:messages|session|open|respond)|providers(?:\/[^/]+)?))$/,
+    );
+    if (vectraApiMatch) {
+      const sessionId = decodeURIComponent(vectraApiMatch[1] || "");
+      const session = sessions.get(sessionId);
+      if (!session) {
+        sendJson(res, 404, { success: false, error: true, message: "Session not found" });
+        return;
+      }
+      if (session.runtime !== "supercharge") {
+        sendJson(res, 404, { success: false, error: true, message: "Vectra bot API is only available in Supercharge workspaces" });
+        return;
+      }
+      const apiPath = vectraApiMatch[2];
+      if (!isVectrabotApiMethodAllowed(method, apiPath) || url.search.length > 2048) {
+        sendJson(res, 404, { success: false, error: true, message: "Vectra bot API route not found" });
+        return;
+      }
+      const chunks: Buffer[] = [];
+      let size = 0;
+      try {
+        if (method !== "GET") {
+          for await (const chunk of req) {
+            const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+            size += bytes.length;
+            if (size > 1 << 20) {
+              sendJson(res, 413, { success: false, error: true, message: "Request body too large" });
+              return;
+            }
+            chunks.push(bytes);
+          }
+        }
+        const base = await resolvePreviewHost(session, 8790);
+        const headers = new Headers();
+        const contentType = req.headers["content-type"];
+        if (typeof contentType === "string") headers.set("content-type", contentType);
+        for (const [name, value] of Object.entries(daemonAuthorizationHeaders())) headers.set(name, value);
+        const upstream = await fetch(`${base.replace(/\/$/, "")}${apiPath}${url.search}`, {
+          method,
+          headers,
+          ...(chunks.length ? { body: Buffer.concat(chunks) } : {}),
+          signal: AbortSignal.timeout(310_000),
+        });
+        const body = Buffer.from(await upstream.arrayBuffer());
+        res.writeHead(upstream.status, {
+          "content-type": upstream.headers.get("content-type") || "application/json",
+          "cache-control": "no-store",
+          "content-length": body.length,
+        });
+        res.end(body);
+      } catch (error) {
+        if (!res.headersSent) sendJson(res, 502, { success: false, error: true, message: `Vectra workspace API unavailable: ${(error as Error).message.slice(0, 240)}` });
+        else res.end();
+      }
       return;
     }
 

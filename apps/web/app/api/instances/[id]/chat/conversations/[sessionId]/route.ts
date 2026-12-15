@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { proxyInbox, requireChatInstance } from '@/lib/app-chat';
+import { requireChatInstance } from '@/lib/app-chat';
 import { validBot } from '@/lib/bot-service';
 import { tokenMessages } from '@/lib/github-token-chat';
-import { isDirectGitHubConversation, type ConversationListing } from '@/lib/github-token';
+import { vectraBot, vectraBotFetch, vectraBotJson } from '@/lib/vectra-bot-api';
 
 type Ctx = { params: Promise<{ id: string; sessionId: string }> };
 
@@ -13,22 +13,28 @@ export async function GET(req: Request, ctx: Ctx) {
   const botId = new URL(req.url).searchParams.get('botId');
   if (botId && !await validBot(gate.inst, botId)) return NextResponse.json({ error: 'Bot not found' }, { status: 404 });
   try {
-    const path = `/v1/conversations/${encodeURIComponent(sessionId)}`;
-    const res = await proxyInbox(gate.inst, botId ? `${path}?botId=${encodeURIComponent(botId)}` : path);
-    const text = await res.text();
-    if (!res.ok || botId !== 'github') return new NextResponse(text, { status: res.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-    const conversation = JSON.parse(text) as { botId?: string; sessionId?: string; messages?: Array<{ id: string; role: string; content: string }> };
-    if (conversation.botId !== 'github' || conversation.sessionId !== sessionId || !Array.isArray(conversation.messages)) {
-      return NextResponse.json({ error: 'GitHub conversation could not be verified' }, { status: 502 });
-    }
-    const listingResponse = await proxyInbox(gate.inst, '/v1/conversations?botId=github');
-    if (!listingResponse.ok) return NextResponse.json({ error: 'GitHub conversation list is unavailable' }, { status: 502 });
-    if (!isDirectGitHubConversation(await listingResponse.json() as ConversationListing, sessionId)) {
-      return NextResponse.json(conversation, { headers: { 'cache-control': 'no-store, private' } });
-    }
+    const selectedBot = botId || 'main';
+    const bot = await vectraBot(gate.inst, selectedBot);
+    if (!bot.tasks?.some((task) => task.threadId === sessionId)) return NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
+    const res = await vectraBotFetch(gate.inst, `/api/threads/${encodeURIComponent(sessionId)}/messages?limit=200`);
+    const data = await vectraBotJson<{ messages?: Array<Record<string, unknown>>; hasMore?: boolean }>(res, 'Vectra conversation unavailable');
+    const conversation: {
+      botId: string; sessionId: string; hasMore: boolean;
+      messages: Array<{ id: string; role: string; content: string; kind?: unknown; tool?: unknown; request?: unknown; createdAt?: unknown; sensitive?: boolean; messageIndex?: number }>;
+    } = {
+      botId: selectedBot,
+      sessionId,
+      messages: (data.messages || []).map((row) => ({
+        id: String(row.id || ''), role: row.role === 'user' ? 'user' : 'assistant',
+        content: typeof row.text === 'string' ? row.text : typeof row.kind === 'string' && row.kind === 'tool'
+          ? `[${String((row.tool as Record<string, unknown> | undefined)?.title || 'Tool result')}]` : '',
+        kind: row.kind, tool: row.tool, request: row.request, createdAt: row.at,
+      })).filter((row) => row.id && row.content),
+      hasMore: data.hasMore === true,
+    };
+    if (selectedBot !== 'github') return NextResponse.json(conversation, { headers: { 'cache-control': 'no-store' } });
     const messages = await tokenMessages(gate.inst.id, gate.inst.userId, sessionId);
-    const entries = conversation.messages;
-    messages.forEach((message, index) => entries.splice(Math.min(message.messageIndex + index, entries.length), 0, message));
+    messages.forEach((message, index) => conversation.messages.splice(Math.min(message.messageIndex + index, conversation.messages.length), 0, message));
     return NextResponse.json(conversation, { headers: { 'cache-control': 'no-store, private' } });
   } catch {
     return NextResponse.json({ error: 'Conversation is temporarily unavailable.' }, { status: 502, headers: { 'cache-control': 'no-store' } });

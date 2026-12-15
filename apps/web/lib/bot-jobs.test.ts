@@ -7,13 +7,16 @@ function fixture() {
   const jobs: any[] = [];
   let seq = 0;
   const collection = { async findOne(query: any) { return jobs.find((row) => Object.entries(query).every(([key, value]) => row[key] === value)) ?? null; },
-    async insertOne(row: any) { jobs.push(row); } };
+    async insertOne(row: any) { jobs.push(row); },
+    async updateOne(query: any, update: any) { const row = jobs.find((item) => Object.entries(query).every(([key, value]) => item[key] === value)); if (row) Object.assign(row, update.$set); } };
   const source = readFileSync(new URL('./bot-jobs.ts', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '').replace(/export /g, '');
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
   const deliveries: any[] = [];
-  const api = new Function('getDb', 'getBot', 'nanoid', 'proxyInbox', `${js};return {createBotJob, deliverBotJob};`)(
+  const api = new Function('getDb', 'getBot', 'nanoid', 'vectraThread', 'vectraBotFetch', 'vectraBotJson', `${js};return {createBotJob, deliverBotJob};`)(
     async () => ({ collection: () => collection }), async (_: unknown, id: string) => ['main', 'github', 'alpha', 'beta'].includes(id) ? { id } : null,
-    () => `job-${++seq}`, async (_: unknown, __: unknown, init: any) => { deliveries.push(JSON.parse(init.body)); return { ok: true }; },
+    () => `job-${++seq}`, async (_: unknown, id: string) => `thread-${id}`,
+    async (_: unknown, path: string, init: any) => { deliveries.push({path,...JSON.parse(init.body)}); return { ok: true }; },
+    async (res: any) => res,
   );
   return { api, jobs, deliveries };
 }
@@ -24,8 +27,10 @@ test('delegation records exact sender conversation and sends callback identity',
   const { job } = await api.createBotJob(instance, 'alpha', 'research this', 'request-one', { botId: 'main', sessionId: 'private-original' });
   await api.deliverBotJob(instance, job);
   assert.equal(job.senderSessionId, 'private-original');
-  assert.equal(deliveries[0].senderBotId, 'main');
-  assert.equal(deliveries[0].senderSessionId, 'private-original');
+  assert.equal(job.sessionId, 'thread-alpha');
+  assert.equal(deliveries[0].path, '/api/bots/alpha/messages');
+  assert.equal(deliveries[0].threadId, 'thread-alpha');
+  assert.match(deliveries[0].text, /^\/work/);
 });
 
 test('Chief delegates to GitHub with a durable return to the originating conversation', async () => {
@@ -35,8 +40,8 @@ test('Chief delegates to GitHub with a durable return to the originating convers
   await api.deliverBotJob(instance, job);
   assert.equal(job.recipientBotId,'github');
   assert.equal(job.senderSessionId,'chief-direct-chat');
-  assert.equal(deliveries[0].botId,'github');
-  assert.equal(deliveries[0].senderSessionId,'chief-direct-chat');
+  assert.equal(deliveries[0].path,'/api/bots/github/messages');
+  assert.equal(deliveries[0].threadId,'thread-github');
   assert.match(deliveries[0].text,/Review issue 12/);
 });
 

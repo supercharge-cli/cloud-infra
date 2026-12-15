@@ -1,7 +1,8 @@
 import { nanoid } from 'nanoid';
 import { getDb } from './mongodb';
 import { getBot, type Bot } from './bots';
-import { proxyInbox } from './app-chat';
+import { vectraBotFetch, vectraBotJson, vectraThreadMessages } from './vectra-bot-api';
+import { vectraThread } from './vectra-bot-api';
 import type { Instance } from './store';
 
 export type BotJob = {
@@ -17,6 +18,7 @@ export type BotJob = {
   status: 'queued' | 'running' | 'succeeded' | 'failed' | 'interrupted' | 'stopped';
   reply?: string;
   error?: string;
+  resultDeliveredAt?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -54,9 +56,10 @@ export async function createBotJob(
   }
   const id = nanoid(18);
   const now = new Date().toISOString();
+  const sessionId = await vectraThread(instance, botId);
   const job: BotJob = {
     id, instanceId: instance.id, userId: instance.userId, senderBotId: sender.botId, senderSessionId: sender.sessionId,
-    recipientBotId: botId, sessionId: `bot-${botId}`, prompt: prompt.trim(), requestId,
+    recipientBotId: botId, sessionId, prompt: prompt.trim(), requestId,
     status: 'queued', createdAt: now, updatedAt: now,
   };
   try { await collection.insertOne(job); }
@@ -72,32 +75,58 @@ export async function createBotJob(
 
 export async function deliverBotJob(instance: Instance, job: BotJob): Promise<void> {
   if (job.status !== 'queued') return;
-  const res = await proxyInbox(instance, '/v1/app/bot-jobs', {
+  const res = await vectraBotFetch(instance, `/api/bots/${encodeURIComponent(job.recipientBotId)}/messages`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jobId: job.id, botId: job.recipientBotId,
-      chatId: job.sessionId, text: `[Task from ${job.senderBotId} · ${job.id}]\n${job.prompt}`,
-      senderBotId: job.senderBotId, senderSessionId: job.senderSessionId }),
+    body: JSON.stringify({ clientId: job.id, threadId: job.sessionId,
+      text: `/work [Task from ${job.senderBotId} · ${job.id}]\n${job.prompt}` }),
   });
-  if (!res.ok) {
-    const reason = await res.text().catch(() => '');
-    throw new Error(`Bot job could not be queued (HTTP ${res.status}): ${reason.slice(0, 150)}`);
-  }
+  await vectraBotJson(res, 'Bot job could not be queued');
+  const db = await getDb();
+  await db.collection<BotJob>('bot_jobs').updateOne(
+    { instanceId: instance.id, id: job.id, status: 'queued' },
+    { $set: { status: 'running', updatedAt: new Date().toISOString() } },
+  );
 }
 
 export async function refreshBotJob(instance: Instance, job: BotJob): Promise<BotJob> {
-  if (job.status !== 'queued' && job.status !== 'running') return job;
+  if (job.status !== 'queued' && job.status !== 'running' && !(job.status === 'succeeded' && job.senderSessionId && job.reply && !job.resultDeliveredAt)) return job;
   try {
-    const status = await proxyInbox(instance, `/v1/app/bot-jobs/${encodeURIComponent(job.id)}`);
-    if (!status.ok) throw new Error(`Bot job status unavailable (HTTP ${status.status})`);
-    const result = await status.json() as { status?: BotJob['status']; reply?: string; error?: string };
-    if (!result.status) return job;
+    if (job.status === 'succeeded' && job.senderSessionId && job.reply && !job.resultDeliveredAt) {
+      const delivery = await vectraBotFetch(instance, `/api/bots/${encodeURIComponent(job.senderBotId)}/messages`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ clientId: `${job.id}-result`, threadId: job.senderSessionId,
+          text: `Completed task for ${job.recipientBotId}:\n\n${job.reply}` }),
+      });
+      await vectraBotJson(delivery, 'Task result could not be returned to the requesting agent');
+      const db = await getDb();
+      const deliveredAt = new Date().toISOString();
+      const updated = await db.collection<BotJob>('bot_jobs').findOneAndUpdate(
+        { instanceId: instance.id, id: job.id, resultDeliveredAt: { $exists: false } },
+        { $set: { resultDeliveredAt: deliveredAt, updatedAt: deliveredAt } }, { returnDocument: 'after' },
+      );
+      return updated ?? { ...job, resultDeliveredAt: deliveredAt };
+    }
+    const [history, stateResponse] = await Promise.all([
+      vectraThreadMessages(instance, job.sessionId),
+      vectraBotFetch(instance, `/api/threads/${encodeURIComponent(job.sessionId)}/session`),
+    ]);
+    const state = await vectraBotJson<{ busy?: boolean; queued?: number }>(stateResponse, 'Bot job status unavailable');
+    const rows = history.messages;
+    const requestIndex = rows.findIndex((row) => row.clientId === job.id);
+    if (requestIndex < 0 || state.busy || (state.queued || 0) > 0) return { ...job, status: 'running' };
+    const replyRow = rows.slice(requestIndex + 1).reverse().find((row) => row.role === 'bot' && typeof row.text === 'string' && row.text.trim());
+    if (!replyRow) return { ...job, status: 'failed', error: 'Worker finished without a reply.' };
+    const reply = String(replyRow.text || '');
+    const status: BotJob['status'] = replyRow.error === true ? 'failed' : 'succeeded';
     const db = await getDb();
     const updated = await db.collection<BotJob>('bot_jobs').findOneAndUpdate(
-      { instanceId: instance.id, id: job.id },
-      { $set: { status: result.status, reply: result.reply ?? '', error: result.error ?? '',
+      { instanceId: instance.id, id: job.id, status: { $in: ['queued', 'running'] } },
+      { $set: { status, reply: status === 'succeeded' ? reply : '', error: status === 'failed' ? reply : '',
         updatedAt: new Date().toISOString() } }, { returnDocument: 'after' },
     );
-    return updated ?? job;
+    const final = updated ?? await botJob(instance, job.id) ?? job;
+    if (final.status === 'succeeded' && final.senderSessionId && final.reply) return refreshBotJob(instance, final);
+    return final;
   } catch (error) {
     return { ...job, error: `Status could not be refreshed: ${(error as Error).message}` };
   }
