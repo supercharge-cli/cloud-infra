@@ -1,3 +1,5 @@
+import { migratePackCommand } from "./migration-archive.js";
+import { migrationCanaryTemplate, migrationCanaryPreflight } from "./migration-canary.js";
 import { singleFlight } from "./single-flight.js";
 import { resolveReattachedRuntime } from "./runtime-reattach.js";
 import {
@@ -105,6 +107,10 @@ type MoveRequest = {
 
 const port = Number(process.env.PORT || 8787);
 const authToken = process.env.XIBECODE_GATEWAY_TOKEN?.trim() || "";
+const migrationCanaryConfig = {
+  sessionId: process.env.VECTRA_MIGRATION_CANARY_SESSION_ID,
+  templateId: process.env.VECTRA_MIGRATION_CANARY_TEMPLATE_ID,
+};
 /**
  * Hosting tier template: 4 vCPU / 8192 MB (see sandbox/e2b-template).
  * Without this, E2B uses the default base image (~2 vCPU) — not what we sell.
@@ -781,7 +787,7 @@ async function createSession(input: {
   // A caller that only knows the sandbox ID can reconnect first after a
   // gateway rollout. Do not let that caller's legacy default redefine a VM.
   const runtime = resolveReattachedRuntime(previous?.templateId, requestedRuntime, {
-    supercharge: [...Object.values(SANDBOX_TEMPLATE_IDS), ...Object.values(SANDBOX_TEMPLATES).map(sandboxTemplate)],
+    supercharge: [...Object.values(SANDBOX_TEMPLATE_IDS), ...Object.values(SANDBOX_TEMPLATES).map(sandboxTemplate), ...(migrationCanaryConfig.templateId?.trim() ? [migrationCanaryConfig.templateId.trim()] : [])],
     xibecode: [sandboxTemplate(runtimeProfiles.xibecode.template)],
   });
   const profile = runtimeProfile(runtime);
@@ -1321,29 +1327,6 @@ async function listDirectoryInSession(
 const MIGRATE_ARCHIVE = "/tmp/vectra-migrate.tgz";
 const MIGRATE_MAX_BYTES = 200 * 1024 * 1024;
 
-function migratePackCommand(): string {
-  return [
-    "set -e",
-    `rm -f ${shQuote(MIGRATE_ARCHIVE)}`,
-    "mkdir -p /home/user/workspace /home/user/.xibecode /home/user/.superagent /home/user/.supercharge",
-    `tar -C /home/user -czf ${shQuote(MIGRATE_ARCHIVE)}`,
-    "  --exclude='workspace/node_modules'",
-    "  --exclude='workspace/**/node_modules'",
-    "  --exclude='workspace/.next'",
-    "  --exclude='workspace/dist'",
-    "  --exclude='workspace/build'",
-    "  --exclude='workspace/.turbo'",
-    "  --exclude='workspace/.cache'",
-    "  --exclude='workspace/**/.venv'",
-    "  --exclude='workspace/**/__pycache__'",
-    "  --exclude='.xibecode/file-history'",
-    "  --exclude='.superagent/file-history'",
-    "  --exclude='.superagent/lifecycle'",
-    "  workspace .xibecode .superagent .supercharge",
-    `wc -c < ${shQuote(MIGRATE_ARCHIVE)} | tr -d ' '`,
-  ].join(" ");
-}
-
 async function readSandboxBytes(
   sandbox: SandboxLike,
   absPath: string,
@@ -1443,46 +1426,56 @@ async function recreateSandboxInSession(session: SessionRecord): Promise<{
   const oldSandboxId = session.sandboxId;
   await touchSession(session);
 
-  logs.push(
-    `packing workspace + ${profile.label} runtime config (skip node_modules)`,
-  );
-  // Flush old-VM handlers before the final archive is assembled.
-  const packed = await prepareMigration(
-    session.sandbox,
-    session.runtime,
-    () => runInSession(session, {
-      command: migratePackCommand(),
-      cwd: "/tmp",
-      timeout: 300,
-    }),
-    (message) => logs.push(message),
-  );
-  if (!packed.success) {
-    throw new Error(
-      `Failed to pack sandbox: ${String(packed.stderr || packed.message || "")}`,
+  const canary = migrationCanaryTemplate(session.runtime, session.sessionId, Boolean(authToken), migrationCanaryConfig);
+  const template = canary || profile.template;
+  async function packOldWorkspace(): Promise<number> {
+    logs.push(
+      `packing workspace + ${profile.label} runtime config (skip node_modules)`,
     );
-  }
-  const bytes = Number(String(packed.stdout || "").trim()) || 0;
-  if (bytes <= 0) throw new Error("Migrate archive is empty");
-  if (bytes > MIGRATE_MAX_BYTES) {
-    throw new Error(
-      `Migrate archive is ${Math.ceil(bytes / (1024 * 1024))}MB (max ${Math.ceil(MIGRATE_MAX_BYTES / (1024 * 1024))}MB). Remove large artifacts and retry.`,
+    // Flush old-VM handlers before the final archive is assembled.
+    const packed = await prepareMigration(
+      session.sandbox,
+      session.runtime,
+      () => runInSession(session, {
+        command: migratePackCommand(MIGRATE_ARCHIVE),
+        cwd: "/tmp",
+        timeout: 300,
+      }),
+      (message) => logs.push(message),
     );
+    if (!packed.success) {
+      throw new Error(
+        `Failed to pack sandbox: ${String(packed.stderr || packed.message || "")}`,
+      );
+    }
+    const bytes = Number(String(packed.stdout || "").trim()) || 0;
+    if (bytes <= 0) throw new Error("Migrate archive is empty");
+    if (bytes > MIGRATE_MAX_BYTES) {
+      throw new Error(
+        `Migrate archive is ${Math.ceil(bytes / (1024 * 1024))}MB (max ${Math.ceil(MIGRATE_MAX_BYTES / (1024 * 1024))}MB). Remove large artifacts and retry.`,
+      );
+    }
+    logs.push(`packed ${Math.ceil(bytes / 1024)}KB`);
+    return bytes;
   }
-  logs.push(`packed ${Math.ceil(bytes / 1024)}KB`);
-
-  logs.push(
-    `creating ${profile.label} sandbox from template ${profile.template}`,
-  );
+  let bytes = canary ? 0 : await packOldWorkspace();
+  logs.push(`creating ${profile.label} sandbox from template ${template}`);
   const created = (await Sandbox.create({
-    template: profile.template,
+    template,
     timeoutMs: sandboxTimeoutMs,
     lifecycle: sandboxLifecycle,
   })) as unknown as SandboxLike;
   const newSandboxId = created.sandboxId || randomUUID();
-  logs.push(`new sandbox ${newSandboxId}`);
-
   try {
+    if (canary) {
+      const preflight = await created.commands?.run(migrationCanaryPreflight, {
+        user: "user", cwd: "/home/user/workspace", timeoutMs: 15_000,
+      });
+      if (preflight?.exitCode !== 0) {
+        throw new Error("Vectra canary failed preflight; old workspace was not changed");
+      }
+    }
+    if (canary) bytes = await packOldWorkspace();
     try {
       const buf = await readSandboxBytes(session.sandbox, MIGRATE_ARCHIVE);
       await writeSandboxBytes(created, MIGRATE_ARCHIVE, buf);
@@ -1540,11 +1533,17 @@ async function recreateSandboxInSession(session: SessionRecord): Promise<{
   logs.push("session now points at new sandbox");
 
   try {
-    if (!oldSandbox.kill) throw new Error("E2B provider kill is unavailable");
-    await oldSandbox.kill();
-    logs.push(`killed old sandbox ${oldSandboxId}`);
+    if (canary) {
+      if (!oldSandbox.pause) throw new Error("E2B provider pause is unavailable");
+      await oldSandbox.pause();
+      logs.push(`paused old sandbox ${oldSandboxId} for rollback`);
+    } else {
+      if (!oldSandbox.kill) throw new Error("E2B provider kill is unavailable");
+      await oldSandbox.kill();
+      logs.push(`killed old sandbox ${oldSandboxId}`);
+    }
   } catch (err) {
-    logs.push(`old sandbox kill failed: ${(err as Error).message}`);
+    logs.push(`old sandbox ${canary ? "pause" : "kill"} failed: ${(err as Error).message}`);
   }
 
   return {
@@ -1552,7 +1551,7 @@ async function recreateSandboxInSession(session: SessionRecord): Promise<{
     sessionId: session.sessionId,
     oldSandboxId,
     sandboxId: newSandboxId,
-    template: profile.template,
+    template,
     bytes,
     logs,
   };
@@ -1577,6 +1576,7 @@ async function closeSession(session: SessionRecord): Promise<void> {
 }
 
 const pluginRuntimeLocks = new Set<string>();
+const migrationLocks = new Set<string>();
 
 async function pinnedPluginRuntime(session: SessionRecord, mode: "status" | "update" | "rollback" | "confirm"): Promise<Record<string, unknown>> {
   if (!session.sandbox.commands?.run) throw new Error("E2B command control is unavailable");
@@ -2659,6 +2659,11 @@ const server = createServer(async (req, res) => {
         });
         return;
       }
+      if (migrationLocks.has(sessionId)) {
+        sendJson(res, 409, { success: false, error: true, message: "Workspace migration already running" });
+        return;
+      }
+      migrationLocks.add(sessionId);
       try {
         const result = await recreateSandboxInSession(session);
         sendJson(res, 200, { success: true, ...result });
@@ -2670,6 +2675,8 @@ const server = createServer(async (req, res) => {
           sessionId,
           sandboxId: session.sandboxId,
         });
+      } finally {
+        migrationLocks.delete(sessionId);
       }
       return;
     }
