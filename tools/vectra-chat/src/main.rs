@@ -26,8 +26,8 @@ Vectra Chat — use the model and sign-in already configured in Supercharge.
 
   vectra-chat status                      Check the model and bridge; no model reply
   vectra-chat setup                       Sign in through Supercharge itself
-  vectra-chat chat <message|->             One reply, no saved thread
-  vectra-chat chat --system-file <file> <message|->  Use custom system instructions
+  vectra-chat chat <message...|->          One reply, no saved thread
+  vectra-chat chat --system-file <file> <message...|->  Use custom system instructions
   vectra-chat repl [agent] [thread]        Open an interactive, saved conversation
   vectra-chat talk <agent> <thread> <message|->       Continue a saved conversation
   vectra-chat profile <agent> [system-file]            Create or update a profile
@@ -154,8 +154,16 @@ impl Supercharge {
             if frame.get("id").and_then(Value::as_u64) != Some(id) {
                 continue;
             }
-            if frame.get("error").is_some() {
-                return Err("Supercharge rejected the local ACP request.");
+            if let Some(error) = frame.get("error") {
+                // ACP error data can contain provider URLs or credential details.
+                // Report only the protocol code so a failed bridge stays diagnosable
+                // without copying secrets or provider output into the terminal.
+                return Err(match error.get("code").and_then(Value::as_i64) {
+                    Some(-32601) => "Supercharge does not recognize the Vectra chat bridge method.",
+                    Some(-32602) => "Supercharge rejected the Vectra chat request parameters.",
+                    Some(-32002) => "Supercharge requires provider setup before Vectra chat.",
+                    _ => "Supercharge rejected the local ACP request (provider details omitted).",
+                });
             }
             return frame
                 .get("result")
@@ -271,16 +279,22 @@ fn model_only_chat<R: Transport>(
     if let Some(system) = system {
         messages.push(json!({"role":"system","content":system}));
     }
-    send_model_only(client, messages, input)
+    send_model_only(client, messages, input, None)
 }
 
 fn send_model_only<R: Transport>(
     client: &mut R,
     mut messages: Vec<Value>,
     input: &str,
+    model: Option<&str>,
 ) -> Result<String, &'static str> {
     if input.trim().is_empty() || input.len() > MAX_PROMPT_BYTES {
         return Err("Enter a chat message within the prototype size limit.");
+    }
+    if model.is_some_and(|model| {
+        model.trim().is_empty() || model.len() > 200 || model.chars().any(char::is_control)
+    }) {
+        return Err("The selected model ID is invalid.");
     }
     let initialized = initialize(client)?;
     if initialized
@@ -292,10 +306,14 @@ fn send_model_only<R: Transport>(
     }
 
     messages.push(json!({"role":"user","content":input}));
+    let mut params = json!({"messages":messages});
+    if let Some(model) = model {
+        params["model"] = json!(model);
+    }
     let result = client.call(
         2,
         "_vectra/chat/complete",
-        json!({"messages":messages}),
+        params,
         CHAT_TIMEOUT,
     )?;
     result
@@ -359,6 +377,20 @@ fn argument_message(message: &OsStr) -> Result<String, &'static str> {
         .ok_or("The chat message must be UTF-8.")
 }
 
+fn argument_message_words(words: &[OsString]) -> Result<String, &'static str> {
+    if words.len() == 1 {
+        return argument_message(&words[0]);
+    }
+    if words.is_empty() {
+        return Err("Enter a chat message.");
+    }
+    words
+        .iter()
+        .map(|word| word.to_str().ok_or("The chat message must be UTF-8."))
+        .collect::<Result<Vec<_>, _>>()
+        .map(|words| words.join(" "))
+}
+
 fn talk_once(
     binary: &OsStr,
     store: &mut history::Store,
@@ -371,6 +403,7 @@ fn talk_once(
         &mut Supercharge::start(binary)?,
         snapshot.messages.clone(),
         input,
+        None,
     )?;
     store.append(agent, thread, &snapshot, input, &reply)?;
     Ok(reply)
@@ -447,20 +480,17 @@ fn run() -> Result<(), &'static str> {
             agent.to_str().ok_or("Agent ID must be UTF-8.")?,
             thread.to_str().ok_or("Thread ID must be UTF-8.")?,
         )?,
-        [arg, message] if arg == "chat" => {
-            let input = argument_message(message)?;
-            println!(
-                "{}",
-                model_only_chat(&mut Supercharge::start(&binary)?, &input, None)?
-            );
-        }
-        [arg, flag, path, message] if arg == "chat" && flag == "--system-file" => {
-            let input = argument_message(message)?;
-            let system = system_prompt(path)?;
-            println!(
-                "{}",
-                model_only_chat(&mut Supercharge::start(&binary)?, &input, Some(&system))?
-            );
+        [arg, words @ ..] if arg == "chat" => {
+            let (input, system) = if words.first().is_some_and(|word| word == "--system-file") {
+                if words.len() < 3 {
+                    return Err("Usage: vectra-chat chat --system-file <file> <message|->");
+                }
+                let prompt = system_prompt(&words[1])?;
+                (argument_message_words(&words[2..])?, Some(prompt))
+            } else {
+                (argument_message_words(words)?, None)
+            };
+            println!("{}", model_only_chat(&mut Supercharge::start(&binary)?, &input, system.as_deref())?);
         }
         [arg] if arg == "profiles" => {
             for id in history::Store::open()?.profiles()? {
@@ -569,6 +599,20 @@ mod tests {
     }
 
     #[test]
+    fn chat_arguments_preserve_quoted_text_and_join_unquoted_words() {
+        assert_eq!(
+            argument_message_words(&[OsString::from("hello"), OsString::from("there!!")])
+                .unwrap(),
+            "hello there!!"
+        );
+        assert_eq!(
+            argument_message_words(&[OsString::from("hello there!!")]).unwrap(),
+            "hello there!!"
+        );
+        assert!(argument_message_words(&[]).is_err());
+    }
+
+    #[test]
     fn rejects_protocol_mismatch_and_missing_catalog() {
         assert!(status_snapshot(&json!({"protocolVersion":2}), &json!({})).is_err());
         assert!(status_snapshot(&json!({"protocolVersion":1}), &json!({})).is_err());
@@ -621,6 +665,28 @@ mod tests {
                 json!({"messages":[{"role":"user","content":"hey"}]})
             )
         );
+    }
+
+    #[test]
+    fn model_override_is_forwarded_as_an_id_without_provider_credentials() {
+        let mut bridge = FakeTransport {
+            supports_chat: true,
+            called: Vec::new(),
+        };
+        assert_eq!(
+            send_model_only(&mut bridge, Vec::new(), "hey", Some("provider/model-id")).unwrap(),
+            "Hello!"
+        );
+        assert_eq!(
+            bridge.called[1].1,
+            json!({"messages":[{"role":"user","content":"hey"}],"model":"provider/model-id"})
+        );
+        let mut invalid = FakeTransport {
+            supports_chat: true,
+            called: Vec::new(),
+        };
+        assert!(send_model_only(&mut invalid, Vec::new(), "hey", Some("bad\nmodel")).is_err());
+        assert!(invalid.called.is_empty());
     }
 
     #[test]

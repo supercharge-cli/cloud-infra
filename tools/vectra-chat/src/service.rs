@@ -107,12 +107,17 @@ fn handle(binary: &OsStr, method: &str, params: &Value) -> ResultValue {
             let agent = arg(params, "agent")?;
             let thread = arg(params, "thread")?;
             let input = arg(params, "message")?;
+            let model = params.get("model").and_then(Value::as_str);
+            if model.is_some_and(|model| model.trim().is_empty() || model.len() > 200 || model.chars().any(char::is_control)) {
+                return Err("The selected model ID is invalid.");
+            }
             let mut store = Store::open()?;
             let snapshot = store.snapshot_for(agent, thread, input)?;
             let text = send_model_only(
                 &mut Supercharge::start(binary)?,
                 snapshot.messages.clone(),
                 input,
+                model,
             )?;
             store.append(agent, thread, &snapshot, input, &text)?;
             Ok(json!({"text":text}))
