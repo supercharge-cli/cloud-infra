@@ -119,7 +119,16 @@ fn handle(binary: &OsStr, method: &str, params: &Value) -> ResultValue {
                 input,
                 model,
             )?;
-            store.append(agent, thread, &snapshot, input, &text)?;
+            // Worker evidence is transient. Keep the supervisor's answer searchable
+            // without recording worker narration as a new user instruction.
+            let review = params.get("workerReview").and_then(Value::as_bool) == Some(true);
+            let dispatch = text.trim() == "VECTRA_DISPATCH_SUPERCHARGE_V1";
+            if review && dispatch {
+                return Err("A worker review cannot dispatch another job.");
+            }
+            let saved_input = if review { "[Workspace job report]" } else { input };
+            let saved_reply = if dispatch { "[Workspace job requested]" } else { &text };
+            store.append(agent, thread, &snapshot, saved_input, saved_reply)?;
             Ok(json!({"text":text}))
         }
         "job.run" => {

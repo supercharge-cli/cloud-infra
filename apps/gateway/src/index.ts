@@ -727,10 +727,10 @@ const SANDBOX_TEMPLATE_IDS: Record<string, string> = {
 };
 
 const SANDBOX_TEMPLATES: Record<string, string> = {
-  "2:4096": process.env.SUPERCHARGE_E2B_TEMPLATE_2C4G?.trim() || "diljnuuwzgantt0rcxnn",
-  "4:8192": process.env.SUPERCHARGE_E2B_TEMPLATE?.trim() || "40fipp0lkda0llck7a8l",
-  "8:8192": process.env.SUPERCHARGE_E2B_TEMPLATE_8C8G?.trim() || "e9audeqyndp3nl2pq72z",
-  "16:16384": process.env.SUPERCHARGE_E2B_TEMPLATE_16C16G?.trim() || "zaz2e9qaa8inkpoa6rf3",
+  "2:4096": process.env.SUPERCHARGE_E2B_TEMPLATE_2C4G?.trim() || "mctmof6o9o7d08or2jjp",
+  "4:8192": process.env.SUPERCHARGE_E2B_TEMPLATE?.trim() || "qdvt8ld3bmvfmoh88c26",
+  "8:8192": process.env.SUPERCHARGE_E2B_TEMPLATE_8C8G?.trim() || "xidd9suu9tqeffhf9swz",
+  "16:16384": process.env.SUPERCHARGE_E2B_TEMPLATE_16C16G?.trim() || "0jtpdtzvh9dv15kxeh9f",
 };
 
 function sandboxTemplate(name: string): string {
