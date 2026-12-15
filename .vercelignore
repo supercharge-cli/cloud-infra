@@ -1,0 +1,13 @@
+.git
+.vercel
+.agents
+.env*
+**/.env*
+**/.vercel
+**/node_modules
+node_modules
+apps/mobile
+apps/gateway
+tools/vectra-chat/target
+skills-lock.json
+VECTRABOT_HOSTING.md
