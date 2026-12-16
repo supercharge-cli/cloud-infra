@@ -18,6 +18,8 @@ export type AttachDeps = {
   startHost: (inst: AttachInstance, session: string, label: string) => Promise<{ url: string }>;
   markRunning: (inst: AttachInstance) => Promise<void>;
   newSession?: () => string;
+  /** True when startHost itself resumes a paused sandbox, so wake may be skipped. */
+  startHostWakes?: boolean;
 };
 
 export type RouteResult = { status: number; body: Record<string, unknown> };
@@ -35,9 +37,13 @@ export async function attachWorkspace(inst: AttachInstance, body: { device?: unk
   if ((inst.runtime || "xibecode") !== "supercharge") {
     return { status: 409, body: { error: "This workspace runs an older engine. Recreate it to use the app.", code: "RUNTIME_UNSUPPORTED" } };
   }
-  const woke = await deps.wake(inst);
-  if (!woke.ok) {
-    return { status: 502, body: { error: woke.message || "The sandbox did not wake", state: woke.state || null } };
+  // startWorkspaceHost reattaches and wakes through the gateway, so a separate
+  // wake would resume the same sandbox twice and add seconds to every attach.
+  if (!deps.startHostWakes) {
+    const woke = await deps.wake(inst);
+    if (!woke.ok) {
+      return { status: 502, body: { error: woke.message || "The sandbox did not wake", state: woke.state || null } };
+    }
   }
   const session = (deps.newSession || newHostSession)();
   const host = await deps.startHost(inst, session, deviceLabel(body.device));

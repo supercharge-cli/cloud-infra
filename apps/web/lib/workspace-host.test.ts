@@ -32,6 +32,20 @@ test("attach refuses old engines and does not start a host when wake fails", asy
   assert.equal(asleep.body.error, "E2B said no");
 });
 
+// The gateway resumes the sandbox inside startHost, so a second wake would
+// resume the same paused VM twice and add seconds to opening the workspace.
+test("attach skips the separate wake when the host call resumes the sandbox", async () => {
+  const calls: string[] = [];
+  const result = await attachWorkspace(inst, { device: "phone" }, {
+    wake: async () => { calls.push("wake"); return { ok: true }; },
+    startHost: async () => { calls.push("host"); return { url: "https://8790-sbx-1.e2b.app" }; },
+    markRunning: async () => { calls.push("running"); },
+    startHostWakes: true,
+  });
+  assert.deepEqual(calls, ["host", "running"]);
+  assert.equal(result.status, 200);
+});
+
 function fakeHost() {
   const seen: Array<{ path: string; method: string; body?: unknown }> = [];
   const fetchHost = async (path: string, init?: RequestInit) => {

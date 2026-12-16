@@ -23,6 +23,7 @@ export async function POST(req: Request, ctx: Ctx) {
       markRunning: async (inst) => {
         if (user && inst.status !== "running") await updateInstance(user.id, inst.id, { status: "running", lastError: undefined });
       },
+      startHostWakes: true,
     });
     return NextResponse.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
   } catch (error) {

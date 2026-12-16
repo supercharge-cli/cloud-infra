@@ -591,6 +591,7 @@ async function probeWithSdkActivity(
 async function ensureSandboxRunningUnshared(session: SessionRecord): Promise<{
   state: string;
   resumed: boolean;
+  info: { startedAt?: Date | string; state?: string };
 }> {
   let state = "unknown";
   let resumed = false;
@@ -637,7 +638,7 @@ async function ensureSandboxRunningUnshared(session: SessionRecord): Promise<{
       await probeWithSdkActivity(session, 30_000);
       await refreshSandboxTimeout(session);
       session.updatedAt = Date.now();
-      return { state: "running", resumed: false };
+      return { state: "running", resumed: false, info: infoForRunStart };
     } catch (err) {
       console.warn(
         `[xibecode-e2b-gateway] running-handle stale sandbox=${session.sandboxId}: ${(err as Error).message} — reconnecting`,
@@ -645,7 +646,7 @@ async function ensureSandboxRunningUnshared(session: SessionRecord): Promise<{
       await reconnectSandbox(session, "stale running handle");
       resumed = true;
       session.updatedAt = Date.now();
-      return { state: "running", resumed };
+      return { state: "running", resumed, info: infoForRunStart };
     }
   }
 
@@ -669,7 +670,7 @@ async function ensureSandboxRunningUnshared(session: SessionRecord): Promise<{
       console.log(
         `[xibecode-e2b-gateway] auto-resumed sandbox=${session.sandboxId} via commands.run (lifecycle.autoResume)`,
       );
-      return { state: "running", resumed: true };
+      return { state: "running", resumed: true, info: resumedInfo };
     } catch (err) {
       console.warn(
         `[xibecode-e2b-gateway] auto-resume via commands.run failed sandbox=${session.sandboxId}: ${(err as Error).message} — connect()`,
@@ -690,7 +691,7 @@ async function ensureSandboxRunningUnshared(session: SessionRecord): Promise<{
   }
 
   session.updatedAt = Date.now();
-  return { state, resumed };
+  return { state, resumed, info: infoForRunStart };
 }
 
 // Coalesce wake, readiness and TTL refresh for simultaneous callers. Never
@@ -699,10 +700,12 @@ const ensureSandboxRunning = singleFlight(ensureSandboxRunningUnshared);
 
 /** Extend idle TTL + enforce 23h continuous-run reset if needed. */
 async function touchSession(session: SessionRecord): Promise<void> {
-  await ensureSandboxRunning(session);
+  const startedAt = await ensureSandboxRunning(session);
 
   if (session.runtime === "supercharge" && maxContinuousMs > 0) {
-    const info = await Sandbox.getInfo(session.sandboxId);
+    // ensureSandboxRunning already read the sandbox info, so reuse it instead
+    // of a second round trip on every attach.
+    const info = startedAt.info;
     if (cycleRequired(info, maxContinuousMs, Date.now(), session.continuousRunStartedAt)) {
       await resetContinuousRunCycle(session, `>=${maxContinuousMs}ms`);
     }
