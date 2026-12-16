@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "skills": {
+    "browseros-neo": {
+      "source": "browseros-ai/BrowserOS",
+      "commit": "8144160a4e9c4da34eb8def0a2bc767f786e80b6",
+      "sourceType": "github",
+      "skillPath": "skills/browseros-neo/SKILL.md",
+      "computedHash": "a928f8b3c25ef09f6f8c43845200c5d51e89dca69a251f018ab8d3c427781e7f"
+    }
+  }
+}
