@@ -14,7 +14,7 @@
 FROM golang:1.23-alpine AS host
 
 ARG VECTRABOT_REPO=https://github.com/supercharge-cli/vectrabot.git
-ARG VECTRABOT_SHA=ca11f824bd31ee24d678a2fdf8b219c7ae31ab4b
+ARG VECTRABOT_SHA=8e6b43914ef641214bec30ef557843d5d0a21d60
 
 RUN apk add --no-cache git ca-certificates
 WORKDIR /src
