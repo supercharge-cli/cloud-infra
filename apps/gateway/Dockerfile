@@ -14,7 +14,7 @@
 FROM golang:1.23-alpine AS host
 
 ARG VECTRABOT_REPO=https://github.com/supercharge-cli/vectrabot.git
-ARG VECTRABOT_SHA=8e6b43914ef641214bec30ef557843d5d0a21d60
+ARG VECTRABOT_SHA=f34dd89a04008265aacc28442dbdc20c467cf4be
 
 RUN apk add --no-cache git ca-certificates
 WORKDIR /src
@@ -33,7 +33,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o
 FROM rust:1-alpine AS chat
 
 ARG CLOUD_INFRA_REPO=https://github.com/supercharge-cli/cloud-infra.git
-ARG VECTRA_CHAT_SHA=2779d74d7e4b61a82dfd9ffbc92d54a66d913d3e
+ARG VECTRA_CHAT_SHA=50b721c938572374f7e1c9566b1f0e832d0ef3de
 
 RUN apk add --no-cache git build-base
 WORKDIR /src
