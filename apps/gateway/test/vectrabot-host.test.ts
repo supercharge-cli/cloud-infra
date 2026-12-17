@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { HOST_DIR, HOST_MAX_SESSIONS, hostStartScript, loadHostBinary, validLabel, validSessionToken } from "../src/vectrabot-host";
+import { HOST_DIR, HOST_MAX_SESSIONS, hostStartScript, loadChatBinary, loadHostBinary, validLabel, validSessionToken } from "../src/vectrabot-host";
 
 async function freePort(): Promise<number> {
   return new Promise((resolve) => {
@@ -38,7 +38,8 @@ test("the start script is valid shell and keeps secrets out of its text", () => 
   assert.match(script, /\$VECTRABOT_NEW_SESSION/);
   assert.match(script, /VECTRABOT_HOST_ADDR=0\.0\.0\.0:8790/);
   assert.match(script, /VECTRABOT_RUST_NORMAL_CHAT=1/);
-  assert.match(script, /VECTRABOT_RUST_CHAT_BIN=\/usr\/local\/bin\/vectra-chat/);
+  assert.match(script, /CHATBIN="\$D\/bin\/vectra-chat"/);
+  assert.match(script, /VECTRABOT_RUST_CHAT_BIN="\$CHATBIN"/);
   assert.match(script, /VECTRABOT_RUST_CHAT_DB=/);
   assert.doesNotMatch(script, /VECTRABOT_ALLOW_SUPERCHARGE_CHAT=1/);
   assert.doesNotMatch(script, /8788/, "the wake doorbell port stays untouched");
@@ -112,4 +113,15 @@ test("the binary must be a Linux executable and match a pinned digest", async ()
   // With no env, the copy baked into the image is used.
   const baked = await loadHostBinary({}, fetch, join(dir, "ok"));
   assert.equal(baked.sha256, ok.sha256);
+});
+
+test("the chat engine is loaded from the gateway image, and missing means null", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "workspace-chat-"));
+  const elf = Buffer.concat([Buffer.from("\x7fELF", "latin1"), Buffer.alloc(2048, 2)]);
+  writeFileSync(join(dir, "vectra-chat"), elf);
+  const baked = await loadChatBinary({}, join(dir, "vectra-chat"));
+  assert.equal(baked?.bytes.length, elf.length);
+  assert.equal(await loadChatBinary({}, join(dir, "missing")), null);
+  writeFileSync(join(dir, "script"), "#!/bin/sh\n".padEnd(2048, "x"));
+  await assert.rejects(loadChatBinary({ VECTRA_CHAT_BINARY: join(dir, "script") }), /Linux executable/);
 });

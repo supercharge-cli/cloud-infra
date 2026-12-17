@@ -26,6 +26,28 @@ WORKDIR /src/backend
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o /out/sandbox-host . \
   && sha256sum /out/sandbox-host
 
+# The Vectra chat engine (tools/vectra-chat) the host runs for normal chat.
+# The build context is apps/gateway, so the sources come from this public repo
+# at a pinned commit. It is built static (musl, bundled SQLite) so it runs in
+# any sandbox image. The gateway installs it next to the host on attach.
+FROM rust:1-alpine AS chat
+
+ARG CLOUD_INFRA_REPO=https://github.com/supercharge-cli/cloud-infra.git
+ARG VECTRA_CHAT_SHA=2779d74d7e4b61a82dfd9ffbc92d54a66d913d3e
+
+RUN apk add --no-cache git build-base
+WORKDIR /src
+RUN git init -q . \
+  && git fetch -q --depth 1 "$CLOUD_INFRA_REPO" "$VECTRA_CHAT_SHA" \
+  && git checkout -q FETCH_HEAD \
+  && test "$(git rev-parse HEAD)" = "$VECTRA_CHAT_SHA"
+WORKDIR /src/tools/vectra-chat
+# Bundle SQLite so the static binary does not need libsqlite3 in the sandbox.
+RUN sed -i 's/^rusqlite = "0.37"/rusqlite = { version = "0.37", features = ["bundled"] }/' Cargo.toml \
+  && cargo build --release --target x86_64-unknown-linux-musl \
+  && cp target/x86_64-unknown-linux-musl/release/vectra-chat /vectra-chat \
+  && sha256sum /vectra-chat
+
 FROM node:20-alpine AS builder
 
 WORKDIR /app
@@ -46,6 +68,7 @@ COPY runtime-manager.py ./runtime-manager.py
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=host /out/sandbox-host /app/sandbox-host
+COPY --from=chat /vectra-chat /app/vectra-chat
 
 RUN mkdir -p /var/lib/vectra-gateway/lifecycle && chown -R node:node /app /var/lib/vectra-gateway
 

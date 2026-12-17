@@ -20,7 +20,7 @@ import { LifecycleStore, type LifecycleRecord } from "./lifecycle-store.js";
 import { pluginRuntimeCommand } from "./plugin-runtime-update.js";
 import { githubMcpTokenCommand } from "./github-token-read.js";
 import { deleteAfterKill, killWithPreStop, prepareMigration } from "./pre-stop.js";
-import { HOST_BIN, HOST_PORT, HOST_DIR, hostDigestCommand, hostStartScript, loadHostBinary, validLabel, validSessionToken } from "./vectrabot-host.js";
+import { CHAT_BIN, HOST_BIN, HOST_PORT, HOST_DIR, chatDigestCommand, hostDigestCommand, hostStartScript, loadChatBinary, loadHostBinary, validLabel, validSessionToken } from "./vectrabot-host.js";
 import { isVectrabotApiMethodAllowed } from "./vectrabot-api.js";
 
 type SandboxLike = {
@@ -2088,6 +2088,14 @@ const server = createServer(async (req, res) => {
       }
       try {
         const binary = await loadHostBinary();
+        let chat: Awaited<ReturnType<typeof loadChatBinary>> = null;
+        try {
+          chat = await loadChatBinary();
+        } catch (e) {
+          console.error(`[host] ${(e as Error).message}`);
+        }
+        if (!chat) console.error("[host] vectra-chat is not in the gateway image; normal chat will fail in workspaces unless /usr/local/bin/vectra-chat exists");
+        const wantChatSha = chat?.sha256 ?? "";
         await touchSession(session);
         const run = session.sandbox.commands?.run;
         if (!run) throw new Error("sandbox commands are unavailable");
@@ -2096,8 +2104,8 @@ const server = createServer(async (req, res) => {
         let uploaded = false;
         let running = false;
         try {
-          const probe = await run.call(session.sandbox.commands, `curl -sf -m 2 http://127.0.0.1:${HOST_PORT}/health 2>/dev/null | grep -q sandbox-host && cat ${HOST_DIR}/host.sha 2>/dev/null`, { timeoutMs: 5_000 });
-          if (String(probe.stdout || "").trim() === binary.sha256) {
+          const probe = await run.call(session.sandbox.commands, `curl -sf -m 2 http://127.0.0.1:${HOST_PORT}/health 2>/dev/null | grep -q sandbox-host && echo "$(cat ${HOST_DIR}/host.sha 2>/dev/null) $(cat ${HOST_DIR}/chat.sha 2>/dev/null)"`, { timeoutMs: 5_000 });
+          if (String(probe.stdout || "").trim() === `${binary.sha256} ${wantChatSha}`.trim()) {
             running = true;
             uploaded = true;
           }
@@ -2113,6 +2121,13 @@ const server = createServer(async (req, res) => {
             uploaded = true;
           }
         }
+        if (chat) {
+          const installedChat = await run.call(session.sandbox.commands, chatDigestCommand, { timeoutMs: 30_000 });
+          if (String(installedChat.stdout || "").trim() !== chat.sha256) {
+            await writeSandboxBytes(session.sandbox, `${CHAT_BIN}.next`, chat.bytes);
+            await run.call(session.sandbox.commands, `chmod 755 ${shQuote(CHAT_BIN)}.next && mv -f ${shQuote(CHAT_BIN)}.next ${shQuote(CHAT_BIN)}`, { timeoutMs: 30_000 });
+          }
+        }
         const cloudToken = daemonAuthorizationHeaders().authorization?.replace(/^Bearer\s+/i, "") || "";
         const started = await run.call(session.sandbox.commands, hostStartScript(), {
           timeoutMs: 60_000,
@@ -2121,6 +2136,7 @@ const server = createServer(async (req, res) => {
             VECTRABOT_NEW_LABEL: validLabel(body.label),
             VECTRABOT_CLOUD_TOKEN: cloudToken,
             VECTRABOT_WANT_SHA: binary.sha256,
+            VECTRABOT_WANT_CHAT_SHA: wantChatSha,
           },
         }).catch((error: { result?: Record<string, unknown> }) => error.result || { stdout: "" });
         const out = String(started.stdout || "");

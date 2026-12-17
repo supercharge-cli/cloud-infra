@@ -11,6 +11,10 @@ import { readFile } from "node:fs/promises";
 export const HOST_PORT = 8790;
 export const HOST_DIR = "/home/user/.vectrabot";
 export const HOST_BIN = `${HOST_DIR}/bin/sandbox-host`;
+/** Where the gateway installs the Vectra chat engine next to the host. */
+export const CHAT_BIN = `${HOST_DIR}/bin/vectra-chat`;
+/** Older images baked the chat engine here; used only if the gateway has none. */
+export const LEGACY_CHAT_BIN = "/usr/local/bin/vectra-chat";
 /** Devices that can stay signed in at once; the oldest session drops off. */
 export const HOST_MAX_SESSIONS = 8;
 
@@ -18,6 +22,8 @@ export type HostBinary = { bytes: Buffer; sha256: string };
 
 /** Where the gateway image bakes the host (see Dockerfile). */
 export const BAKED_HOST_BINARY = "/app/sandbox-host";
+/** Where the gateway image bakes vectra-chat (see Dockerfile). */
+export const BAKED_CHAT_BINARY = "/app/vectra-chat";
 
 let cached: { key: string; binary: HostBinary } | undefined;
 
@@ -64,6 +70,32 @@ export async function loadHostBinary(
   return binary;
 }
 
+let cachedChat: { key: string; binary: HostBinary } | undefined;
+
+/**
+ * Load the vectra-chat binary the host runs for normal chat. It comes from
+ * VECTRA_CHAT_BINARY, or from the copy the Dockerfile bakes at /app/vectra-chat.
+ * Returns null when neither exists, so a gateway without it still starts hosts.
+ */
+export async function loadChatBinary(
+  env: NodeJS.ProcessEnv = process.env,
+  baked: string = BAKED_CHAT_BINARY,
+): Promise<HostBinary | null> {
+  const file = env.VECTRA_CHAT_BINARY?.trim() || baked;
+  if (cachedChat?.key === file) return cachedChat.binary;
+  if (!existsSync(file)) return null;
+  const bytes = await readFile(file);
+  if (bytes.length < 1024 || bytes.subarray(0, 4).toString("latin1") !== "\x7fELF") {
+    throw new Error("Vectra chat binary is not a Linux executable");
+  }
+  const binary = { bytes, sha256: sha256(bytes) };
+  cachedChat = { key: file, binary };
+  return binary;
+}
+
+/** Prints the installed chat engine's digest (or nothing). */
+export const chatDigestCommand = `sha256sum ${CHAT_BIN} 2>/dev/null | cut -d' ' -f1`;
+
 export function validSessionToken(token: unknown): token is string {
   return typeof token === "string" && /^[A-Za-z0-9_-]{32,128}$/.test(token);
 }
@@ -99,6 +131,9 @@ export function hostStartScript(): string {
     "healthy() { curl -sf -m 2 http://127.0.0.1:" + HOST_PORT + "/health 2>/dev/null | grep -q sandbox-host; }",
     'RUNNING=0',
     'if [ -f "$D/host.pid" ] && kill -0 "$(cat "$D/host.pid")" 2>/dev/null && healthy && [ "$(cat "$D/host.sha" 2>/dev/null)" = "$VECTRABOT_WANT_SHA" ]; then RUNNING=1; fi',
+    // A host started before the chat engine was installed stays without it, so
+    // a changed chat engine digest also restarts the host.
+    'if [ "$RUNNING" = "1" ] && [ "$(cat "$D/chat.sha" 2>/dev/null)" != "${VECTRABOT_WANT_CHAT_SHA:-}" ]; then RUNNING=0; fi',
     'if [ "$RUNNING" = "1" ]; then echo HOST_REUSED; echo HOST_OK; exit 0; fi',
     'if [ -f "$D/host.pid" ]; then kill "$(cat "$D/host.pid")" 2>/dev/null || true; fi',
     'if [ -f /tmp/supercharge-daemon.pid ]; then kill "$(cat /tmp/supercharge-daemon.pid)" 2>/dev/null || true; fi',
@@ -106,11 +141,15 @@ export function hostStartScript(): string {
     "pkill -f '[s]upercharge-superagent-server' 2>/dev/null || true",
     "pkill -f '[s]upercharge agent daemon' 2>/dev/null || true",
     "for i in $(seq 1 20); do ss -ltn 2>/dev/null | grep -q ':" + HOST_PORT + " ' || break; sleep 0.25; done",
+    // The chat engine the gateway installs sits next to the host; fall back to
+    // the legacy system path when it is absent.
+    'CHATBIN="$D/bin/vectra-chat"; [ -x "$CHATBIN" ] || CHATBIN=/usr/local/bin/vectra-chat',
     // Start from a clean slate: the host must not inherit this call's one-off values.
     'if [ -z "${E2B_SANDBOX_ID:-}" ] && [ -f /run/e2b/.E2B_SANDBOX_ID ]; then E2B_SANDBOX_ID=$(tr -d " \\n" < /run/e2b/.E2B_SANDBOX_ID); export E2B_SANDBOX_ID; fi',
-    'env -u VECTRABOT_NEW_SESSION -u VECTRABOT_NEW_LABEL -u VECTRABOT_WANT_SHA VECTRABOT_HOST_ADDR=0.0.0.0:' + HOST_PORT + ' VECTRABOT_WORKSPACE=/home/user/workspace VECTRABOT_SESSION_FILE="$D/sessions" VECTRABOT_PIDFILE=/tmp/supercharge-daemon.pid VECTRABOT_CLOUD_TOKEN="$(cat "$D/cloud-token")" PATH="$PATH:$D/runtime/current/bin" VECTRABOT_UPDATE_LOCK="$D/update.lock" VECTRABOT_RUST_NORMAL_CHAT=1 VECTRABOT_RUST_CHAT_BIN=/usr/local/bin/vectra-chat VECTRABOT_RUST_CHAT_DB="$D/chat.sqlite3" SUPERAGENT_BROWSER_SIDECAR_PORT="${SUPERAGENT_BROWSER_SIDECAR_PORT:-9223}" setsid nohup "$BIN" >"$D/host.log" 2>&1 < /dev/null &',
+    'env -u VECTRABOT_NEW_SESSION -u VECTRABOT_NEW_LABEL -u VECTRABOT_WANT_SHA VECTRABOT_HOST_ADDR=0.0.0.0:' + HOST_PORT + ' VECTRABOT_WORKSPACE=/home/user/workspace VECTRABOT_SESSION_FILE="$D/sessions" VECTRABOT_PIDFILE=/tmp/supercharge-daemon.pid VECTRABOT_CLOUD_TOKEN="$(cat "$D/cloud-token")" PATH="$PATH:$D/runtime/current/bin" VECTRABOT_UPDATE_LOCK="$D/update.lock" VECTRABOT_RUST_NORMAL_CHAT=1 VECTRABOT_RUST_CHAT_BIN="$CHATBIN" VECTRABOT_RUST_CHAT_DB="$D/chat.sqlite3" SUPERAGENT_BROWSER_SIDECAR_PORT="${SUPERAGENT_BROWSER_SIDECAR_PORT:-9223}" setsid nohup "$BIN" >"$D/host.log" 2>&1 < /dev/null &',
     'echo $! > "$D/host.pid"',
     'printf "%s" "$VECTRABOT_WANT_SHA" > "$D/host.sha"',
+    'printf "%s" "${VECTRABOT_WANT_CHAT_SHA:-}" > "$D/chat.sha"',
     "for i in $(seq 1 60); do if healthy; then echo HOST_STARTED; echo HOST_OK; exit 0; fi; sleep 0.25; done",
     "echo HOST_FAIL",
     'tail -20 "$D/host.log" 2>/dev/null || true',
