@@ -728,13 +728,21 @@ const SANDBOX_TEMPLATE_IDS: Record<string, string> = {
   "anishs-project-34f4/vectrabot-8c8g": "e9audeqyndp3nl2pq72z",
   "vectrabot-16c16g": "zaz2e9qaa8inkpoa6rf3",
   "anishs-project-34f4/vectrabot-16c16g": "zaz2e9qaa8inkpoa6rf3",
+  "vectrabot-v2-2c4g": "a6xnkqf2i33azou2zsr2",
+  "anishs-project-34f4/vectrabot-v2-2c4g": "a6xnkqf2i33azou2zsr2",
+  "vectrabot-v2-4c8g": "6tsnjqaz6a1o7bi8wrip",
+  "anishs-project-34f4/vectrabot-v2-4c8g": "6tsnjqaz6a1o7bi8wrip",
+  "vectrabot-v2-8c8g": "pj5lz1c79loflttws63g",
+  "anishs-project-34f4/vectrabot-v2-8c8g": "pj5lz1c79loflttws63g",
+  "vectrabot-v2-16c16g": "wjq7uzmygecwhgw94ctw",
+  "anishs-project-34f4/vectrabot-v2-16c16g": "wjq7uzmygecwhgw94ctw",
 };
 
 const SANDBOX_TEMPLATES: Record<string, string> = {
-  "2:4096": process.env.SUPERCHARGE_E2B_TEMPLATE_2C4G?.trim() || "mctmof6o9o7d08or2jjp",
-  "4:8192": process.env.SUPERCHARGE_E2B_TEMPLATE?.trim() || "qdvt8ld3bmvfmoh88c26",
-  "8:8192": process.env.SUPERCHARGE_E2B_TEMPLATE_8C8G?.trim() || "xidd9suu9tqeffhf9swz",
-  "16:16384": process.env.SUPERCHARGE_E2B_TEMPLATE_16C16G?.trim() || "0jtpdtzvh9dv15kxeh9f",
+  "2:4096": process.env.SUPERCHARGE_E2B_TEMPLATE_2C4G?.trim() || "a6xnkqf2i33azou2zsr2",
+  "4:8192": process.env.SUPERCHARGE_E2B_TEMPLATE?.trim() || "6tsnjqaz6a1o7bi8wrip",
+  "8:8192": process.env.SUPERCHARGE_E2B_TEMPLATE_8C8G?.trim() || "pj5lz1c79loflttws63g",
+  "16:16384": process.env.SUPERCHARGE_E2B_TEMPLATE_16C16G?.trim() || "wjq7uzmygecwhgw94ctw",
 };
 
 function sandboxTemplate(name: string): string {
