@@ -20,7 +20,7 @@ import { LifecycleStore, type LifecycleRecord } from "./lifecycle-store.js";
 import { pluginRuntimeCommand } from "./plugin-runtime-update.js";
 import { githubMcpTokenCommand } from "./github-token-read.js";
 import { deleteAfterKill, killWithPreStop, prepareMigration } from "./pre-stop.js";
-import { CHAT_BIN, HOST_BIN, HOST_PORT, HOST_DIR, chatDigestCommand, hostDigestCommand, hostStartScript, loadChatBinary, loadHostBinary, validLabel, validSessionToken } from "./vectrabot-host.js";
+import { CHAT_BIN, HOST_BIN, HOST_PORT, HOST_DIR, chatDigestCommand, hostDigestCommand, hostReuseProbeScript, hostStartScript, loadChatBinary, loadHostBinary, validLabel, validSessionToken } from "./vectrabot-host.js";
 import { isVectrabotApiMethodAllowed } from "./vectrabot-api.js";
 
 type SandboxLike = {
@@ -712,6 +712,55 @@ async function touchSession(session: SessionRecord): Promise<void> {
   }
 }
 
+/** 23h reset from the run start this process already recorded. Rare. */
+async function resetCycleIfDue(session: SessionRecord): Promise<void> {
+  await cycleWaiters.get(session.sandboxId);
+  if (session.runtime !== "supercharge" || maxContinuousMs <= 0) return;
+  // No recorded start is not "due". cycleRequired treats 0 / missing as due,
+  // which would pause a healthy sandbox on the next attach.
+  const start = session.continuousRunStartedAt;
+  if (!(start > 0)) return;
+  const info = { state: "running", startedAt: new Date(start) };
+  if (cycleRequired(info, maxContinuousMs, Date.now(), start)) {
+    await resetContinuousRunCycle(session, `>=${maxContinuousMs}ms`);
+  }
+}
+
+/**
+ * Sync the journal after a host reuse. rememberRun creates a record when none
+ * exists; a synthetic start of 0 would make the next cycle check fire.
+ */
+async function rememberAttachRun(session: SessionRecord): Promise<void> {
+  const start = session.continuousRunStartedAt;
+  if (!(start > 0)) {
+    const existing = await lifecycleStore.read(session.sandboxId);
+    if (!existing) return;
+  }
+  await rememberRun(session, {
+    state: "running",
+    startedAt: start > 0 ? new Date(start) : undefined,
+  });
+}
+
+/** Idle window, lifecycle journal, and stuck-maintenance recovery. Not on the attach response. */
+function backgroundAttachBookkeeping(session: SessionRecord): void {
+  void refreshSandboxTimeout(session).catch((err) => {
+    console.warn(
+      `[xibecode-e2b-gateway] setTimeout failed sandbox=${session.sandboxId}: ${(err as Error).message}`,
+    );
+  });
+  void (async () => {
+    try {
+      await rememberAttachRun(session);
+      await refreshMaintenance(session);
+    } catch (err) {
+      console.warn(
+        `[xibecode-e2b-gateway] background maintenance sandbox=${session.sandboxId}: ${(err as Error).message}`,
+      );
+    }
+  })();
+}
+
 const SANDBOX_SIZES = new Set(["2:4096", "4:8192", "8:8192", "16:16384"]);
 
 // Each sold size is its own template. E2B fixes CPU and memory when the
@@ -775,10 +824,17 @@ async function createSession(input: {
   memoryMB?: number;
   /** Re-attach an existing E2B sandbox after gateway restart (hosting recovery). */
   sandboxId?: string;
+  /**
+   * Workspace attach will probe the host with one commands.run (that also
+   * resumes a paused VM and creates the workspace dir). Skip the extra
+   * setTimeout, mkdir, and maintenance round trips on this connect.
+   */
+  attachFast?: boolean;
 }): Promise<SessionRecord> {
   const sessionId = input.sessionId?.trim() || randomUUID();
   const existing = sessions.get(sessionId);
   if (existing) {
+    if (input.attachFast) return existing;
     await touchSession(existing);
     return existing;
   }
@@ -790,6 +846,7 @@ async function createSession(input: {
       (s) => s.sandboxId === wantSandbox,
     );
     if (bySb) {
+      if (input.attachFast) return bySb;
       await touchSession(bySb);
       return bySb;
     }
@@ -899,6 +956,13 @@ async function createSession(input: {
     }
   }
   sessions.set(sessionId, session);
+
+  // Workspace attach pins the idle window in the background and creates the
+  // workspace directory inside the same host probe that resumes the VM.
+  if (input.attachFast) {
+    void refreshSandboxTimeout(session);
+    return session;
+  }
 
   // After connect/create the sandbox is running — pin idle TTL (docs: setTimeout after resume).
   await refreshSandboxTimeout(session);
@@ -2084,7 +2148,9 @@ const server = createServer(async (req, res) => {
       }
       let session = sessions.get(sessionId);
       if (!session && body.sandboxId) {
-        session = await createSession({ sessionId, sandboxId: body.sandboxId, strategy: "sandbox_full", runtime: "supercharge" });
+        // connect resumes the VM. attachFast skips the follow-up setTimeout,
+        // mkdir, and maintenance RPCs; the probe below is the next command.
+        session = await createSession({ sessionId, sandboxId: body.sandboxId, strategy: "sandbox_full", runtime: "supercharge", attachFast: true });
       }
       if (!session) {
         sendJson(res, 404, { success: false, error: true, message: `Session not found: ${sessionId} (pass sandboxId to reattach)` });
@@ -2104,30 +2170,79 @@ const server = createServer(async (req, res) => {
         }
         if (!chat) console.error("[host] vectra-chat is not in the gateway image; normal chat will fail in workspaces unless /usr/local/bin/vectra-chat exists");
         const wantChatSha = chat?.sha256 ?? "";
-        await touchSession(session);
-        const run = session.sandbox.commands?.run;
+        const cloudToken = daemonAuthorizationHeaders().authorization?.replace(/^Bearer\s+/i, "") || "";
+        const hostEnvs = {
+          VECTRABOT_NEW_SESSION: body.session,
+          VECTRABOT_NEW_LABEL: validLabel(body.label),
+          VECTRABOT_CLOUD_TOKEN: cloudToken,
+          VECTRABOT_WANT_SHA: binary.sha256,
+          VECTRABOT_WANT_CHAT_SHA: wantChatSha,
+        };
+        let run = session.sandbox.commands?.run;
         if (!run) throw new Error("sandbox commands are unavailable");
-        // Skip the in-sandbox digest check when the host is already healthy
-        // with this exact binary — a warm attach needs no round-trips.
-        let uploaded = false;
-        let running = false;
+        // One commands.run wakes a paused VM and reuses a healthy snapshot host.
+        // No getInfo and no second health or digest command on this path.
+        let reused = false;
+        let sessionRecorded = false;
         try {
-          const probe = await run.call(session.sandbox.commands, `curl -sf -m 2 http://127.0.0.1:${HOST_PORT}/health 2>/dev/null | grep -q sandbox-host && echo "$(cat ${HOST_DIR}/host.sha 2>/dev/null) $(cat ${HOST_DIR}/chat.sha 2>/dev/null)"`, { timeoutMs: 5_000 });
-          if (String(probe.stdout || "").trim() === `${binary.sha256} ${wantChatSha}`.trim()) {
-            running = true;
-            uploaded = true;
+          const probed = await run.call(session.sandbox.commands, hostReuseProbeScript(), {
+            timeoutMs: 90_000,
+            envs: hostEnvs,
+          });
+          const probeOut = String(probed.stdout || "");
+          if (probeOut.includes("HOST_OK") && probeOut.includes("HOST_REUSED")) {
+            reused = true;
+          } else if (probeOut.includes("HOST_MISS")) {
+            sessionRecorded = true;
+          } else {
+            throw new Error("workspace host probe returned no result");
           }
-        } catch {
-          /* cold sandbox: fall through to install/start */
+        } catch (err) {
+          console.warn(
+            `[xibecode-e2b-gateway] host reuse probe failed sandbox=${session.sandboxId}: ${(err as Error).message} — reconnecting`,
+          );
+          // Stale handle, auto-resume unsupported, or sandbox gone. Killed /
+          // missing sandboxes still surface from touchSession.
+          await touchSession(session);
+          run = session.sandbox.commands?.run;
+          if (!run) throw new Error("sandbox commands are unavailable");
         }
-        if (!running) {
-          const installed = await run.call(session.sandbox.commands, hostDigestCommand, { timeoutMs: 30_000 });
-          uploaded = String(installed.stdout || "").trim() === binary.sha256;
-          if (!uploaded) {
-            await writeSandboxBytes(session.sandbox, `${HOST_BIN}.next`, binary.bytes);
-            await run.call(session.sandbox.commands, `chmod 755 ${shQuote(HOST_BIN)}.next && mv -f ${shQuote(HOST_BIN)}.next ${shQuote(HOST_BIN)}`, { timeoutMs: 30_000 });
-            uploaded = true;
-          }
+        if (reused) {
+          await resetCycleIfDue(session);
+          backgroundAttachBookkeeping(session);
+          sendJson(res, 200, {
+            success: true,
+            sessionId: session.sessionId,
+            sandboxId: session.sandboxId,
+            state: "running",
+            resumed: false,
+            url: (await resolvePreviewHost(session, HOST_PORT)).replace(/\/$/, ""),
+            uploaded: true,
+            restarted: false,
+            hostSha256: binary.sha256,
+          });
+          return;
+        }
+        // HOST_MISS already appended this device session. A thrown probe did not,
+        // and touchSession already refreshed the idle window and the journal.
+        // Finish maintenance before installing: a stuck journal pauses the VM.
+        if (sessionRecorded) {
+          await resetCycleIfDue(session);
+          void refreshSandboxTimeout(session).catch((err) => {
+            console.warn(
+              `[xibecode-e2b-gateway] setTimeout failed sandbox=${session.sandboxId}: ${(err as Error).message}`,
+            );
+          });
+          await rememberAttachRun(session);
+          await refreshMaintenance(session);
+        }
+        let uploaded = false;
+        const installed = await run.call(session.sandbox.commands, hostDigestCommand, { timeoutMs: 30_000 });
+        uploaded = String(installed.stdout || "").trim() === binary.sha256;
+        if (!uploaded) {
+          await writeSandboxBytes(session.sandbox, `${HOST_BIN}.next`, binary.bytes);
+          await run.call(session.sandbox.commands, `chmod 755 ${shQuote(HOST_BIN)}.next && mv -f ${shQuote(HOST_BIN)}.next ${shQuote(HOST_BIN)}`, { timeoutMs: 30_000 });
+          uploaded = true;
         }
         if (chat) {
           const installedChat = await run.call(session.sandbox.commands, chatDigestCommand, { timeoutMs: 30_000 });
@@ -2136,16 +2251,9 @@ const server = createServer(async (req, res) => {
             await run.call(session.sandbox.commands, `chmod 755 ${shQuote(CHAT_BIN)}.next && mv -f ${shQuote(CHAT_BIN)}.next ${shQuote(CHAT_BIN)}`, { timeoutMs: 30_000 });
           }
         }
-        const cloudToken = daemonAuthorizationHeaders().authorization?.replace(/^Bearer\s+/i, "") || "";
-        const started = await run.call(session.sandbox.commands, hostStartScript(), {
+        const started = await run.call(session.sandbox.commands, hostStartScript({ skipSessionAppend: sessionRecorded }), {
           timeoutMs: 60_000,
-          envs: {
-            VECTRABOT_NEW_SESSION: body.session,
-            VECTRABOT_NEW_LABEL: validLabel(body.label),
-            VECTRABOT_CLOUD_TOKEN: cloudToken,
-            VECTRABOT_WANT_SHA: binary.sha256,
-            VECTRABOT_WANT_CHAT_SHA: wantChatSha,
-          },
+          envs: hostEnvs,
         }).catch((error: { result?: Record<string, unknown> }) => error.result || { stdout: "" });
         const out = String(started.stdout || "");
         if (!out.includes("HOST_OK")) {
@@ -2156,7 +2264,7 @@ const server = createServer(async (req, res) => {
           success: true,
           sessionId: session.sessionId,
           sandboxId: session.sandboxId,
-          state: running ? "running" : "started",
+          state: out.includes("HOST_REUSED") ? "running" : "started",
           resumed: false,
           url: (await resolvePreviewHost(session, HOST_PORT)).replace(/\/$/, ""),
           uploaded,

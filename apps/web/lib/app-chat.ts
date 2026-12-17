@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, type AuthUser } from "@/lib/auth";
 import { getPlan, hasInstanceAccess } from "@/lib/billing";
 import {
   appInboxFetch,
@@ -11,7 +11,7 @@ import { getInstance, type Instance } from "@/lib/store";
 export async function requireChatInstance(
   id: string,
 ): Promise<
-  { ok: true; inst: Instance } | { ok: false; response: NextResponse }
+  { ok: true; inst: Instance; user: AuthUser } | { ok: false; response: NextResponse }
 > {
   const user = await getSessionUser();
   if (!user) {
@@ -54,7 +54,7 @@ export async function requireChatInstance(
       ),
     };
   }
-  return { ok: true, inst };
+  return { ok: true, inst, user };
 }
 
 // Health checks are network requests too. Reuse a recent successful check so

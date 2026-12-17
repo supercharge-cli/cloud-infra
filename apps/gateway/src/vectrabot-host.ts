@@ -109,18 +109,11 @@ export function validLabel(label: unknown): string {
 export const hostDigestCommand = `sha256sum ${HOST_BIN} 2>/dev/null | cut -d' ' -f1`;
 
 /**
- * Adds a session and (re)starts the host when it is missing, unhealthy, or out
- * of date. Secrets arrive as environment variables, never in the script text:
- *   VECTRABOT_NEW_SESSION, VECTRABOT_NEW_LABEL, VECTRABOT_CLOUD_TOKEN, VECTRABOT_WANT_SHA
- * The template's own app daemon is stopped because the host replaces it on the
- * app port. Port 8788 (wake doorbell) is left alone.
+ * Record one device session and the cloud token. Read-modify-write keeps the
+ * newest HOST_MAX_SESSIONS lines. Secrets stay in the environment.
  */
-export function hostStartScript(): string {
-  const dir = HOST_DIR;
+function sessionAppendLines(): string[] {
   return [
-    "set -u",
-    `D=${dir}`,
-    `BIN=${HOST_BIN}`,
     "umask 077",
     'mkdir -p "$D/bin" /home/user/workspace',
     'chmod 700 "$D"',
@@ -128,12 +121,63 @@ export function hostStartScript(): string {
     `{ tail -n ${HOST_MAX_SESSIONS - 1} "$D/sessions"; printf '%s %s\\n' "$VECTRABOT_NEW_SESSION" "$VECTRABOT_NEW_LABEL"; } > "$D/sessions.next"`,
     'mv "$D/sessions.next" "$D/sessions"',
     'printf "%s" "$VECTRABOT_CLOUD_TOKEN" > "$D/cloud-token"',
+  ];
+}
+
+/** Same reuse predicate the start script uses: live pid, health, both digests. */
+function hostReuseLines(): string[] {
+  return [
     "healthy() { curl -sf -m 2 http://127.0.0.1:" + HOST_PORT + "/health 2>/dev/null | grep -q sandbox-host; }",
-    'RUNNING=0',
+    "RUNNING=0",
     'if [ -f "$D/host.pid" ] && kill -0 "$(cat "$D/host.pid")" 2>/dev/null && healthy && [ "$(cat "$D/host.sha" 2>/dev/null)" = "$VECTRABOT_WANT_SHA" ]; then RUNNING=1; fi',
     // A host started before the chat engine was installed stays without it, so
     // a changed chat engine digest also restarts the host.
     'if [ "$RUNNING" = "1" ] && [ "$(cat "$D/chat.sha" 2>/dev/null)" != "${VECTRABOT_WANT_CHAT_SHA:-}" ]; then RUNNING=0; fi',
+  ];
+}
+
+/**
+ * One commands.run for a paused sandbox that already has a healthy host.
+ * E2B resumes on commands.run. Appends the device session, then reuses or
+ * prints HOST_MISS and exits 0 without killing anything.
+ * Secrets: VECTRABOT_NEW_SESSION, VECTRABOT_NEW_LABEL, VECTRABOT_CLOUD_TOKEN,
+ * VECTRABOT_WANT_SHA, VECTRABOT_WANT_CHAT_SHA.
+ */
+export function hostReuseProbeScript(): string {
+  return [
+    "set -u",
+    `D=${HOST_DIR}`,
+    ...sessionAppendLines(),
+    ...hostReuseLines(),
+    'if [ "$RUNNING" = "1" ]; then echo HOST_REUSED; echo HOST_OK; exit 0; fi',
+    "echo HOST_MISS",
+    'if [ ! -f "$D/host.pid" ]; then echo HOST_MISS_REASON=no-pid',
+    'elif ! kill -0 "$(cat "$D/host.pid")" 2>/dev/null; then echo HOST_MISS_REASON=dead',
+    "elif ! healthy; then echo HOST_MISS_REASON=health",
+    'elif [ "$(cat "$D/host.sha" 2>/dev/null)" != "$VECTRABOT_WANT_SHA" ]; then echo HOST_MISS_REASON=host-sha',
+    "else echo HOST_MISS_REASON=chat-sha; fi",
+    "exit 0",
+  ].join("\n");
+}
+
+/**
+ * Adds a session and (re)starts the host when it is missing, unhealthy, or out
+ * of date. Secrets arrive as environment variables, never in the script text:
+ *   VECTRABOT_NEW_SESSION, VECTRABOT_NEW_LABEL, VECTRABOT_CLOUD_TOKEN, VECTRABOT_WANT_SHA
+ * The template's own app daemon is stopped because the host replaces it on the
+ * app port. Port 8788 (wake doorbell) is left alone.
+ * skipSessionAppend: the reuse probe already recorded this device session.
+ */
+export function hostStartScript(options?: { skipSessionAppend?: boolean }): string {
+  const dir = HOST_DIR;
+  return [
+    "set -u",
+    `D=${dir}`,
+    `BIN=${HOST_BIN}`,
+    ...(options?.skipSessionAppend
+      ? ["umask 077", 'mkdir -p "$D/bin" /home/user/workspace']
+      : sessionAppendLines()),
+    ...hostReuseLines(),
     'if [ "$RUNNING" = "1" ]; then echo HOST_REUSED; echo HOST_OK; exit 0; fi',
     'if [ -f "$D/host.pid" ]; then kill "$(cat "$D/host.pid")" 2>/dev/null || true; fi',
     'if [ -f /tmp/supercharge-daemon.pid ]; then kill "$(cat /tmp/supercharge-daemon.pid)" 2>/dev/null || true; fi',
