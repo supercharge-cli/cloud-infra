@@ -104,3 +104,15 @@ single-user local adapter, not a replacement for the authenticated Go
 workspace host. The companion Vectrabot backend has an opt-in authenticated
 `POST /v1/chat/experimental` route for `chat.send`; the current app UI and
 production routes still use the existing backend flow.
+
+## Chat browser steps
+
+The workspace host can let chat drive the bot's own browser for small tasks
+(see vectrabot docs/chat-browser.md). The model asks with
+VECTRA_BROWSER_V1 plus one JSON action, and the host runs it and sends the page
+back with "browserStep": true. This client only keeps history honest
+(src/browser.rs): a step is saved as a short label such as
+"[Browser step: open https://example.com]", never with typed field values;
+an observation is saved as a bounded "[Browser result, untrusted page data]"
+record instead of as the person's words; and a worker review that asks for a
+browser step is rejected.

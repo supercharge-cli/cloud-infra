@@ -53,3 +53,12 @@ get a 46.2 GiB block device with about 41 GiB free (the build log reports a
 for the Pro maximum of 50 GiB free; it needs `e2b` >= 2.49 (the gateway lockfile
 pins 2.46, so build from a scratch install of a newer `e2b`). Built that way,
 `vectrabot-workspace-16g` (16 vCPU / 16 GiB) has a 54 GiB device with 51 GiB free.
+
+## Browser
+
+The base image runs Chromium on each bot desktop with DevTools on loopback
+(main 9222, bot slot N 12000+N). Supercharge's desktop tools and Vectra chat's
+small browser tasks both use it. BrowserOS neo is not installed: see
+docs/browseros-neo.md for why and the options. To test a host build without
+touching production, build under a separate alias, for example
+node build.mjs vectrabot-workspace-browser-test.

@@ -13,7 +13,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-use crate::{Supercharge, history::Store, images, send_model_only, workers, workspace};
+use crate::{Supercharge, browser, history::Store, images, send_model_only, workers, workspace};
 
 const MAX_REQUEST_BYTES: u64 = 2 * 1024 * 1024;
 const CHAT_SLOTS: usize = 2;
@@ -126,8 +126,31 @@ fn handle(binary: &OsStr, method: &str, params: &Value) -> ResultValue {
             if review && dispatch {
                 return Err("A worker review cannot dispatch another job.");
             }
-            let saved_input = if review { "[Workspace job report]" } else { input };
-            let saved_reply = if dispatch { "[Workspace job requested]" } else { &text };
+            // Browser steps run in the host. Keep their page data bounded and
+            // out of the person's voice, and never store raw action JSON.
+            let browser_step = params.get("browserStep").and_then(Value::as_bool) == Some(true);
+            let browser_request = browser::is_step(&text);
+            if review && browser_request {
+                return Err("A worker review cannot drive the browser.");
+            }
+            let observation;
+            let saved_input = if review {
+                "[Workspace job report]"
+            } else if browser_step {
+                observation = browser::observation_record(input);
+                &observation
+            } else {
+                input
+            };
+            let step;
+            let saved_reply = if dispatch {
+                "[Workspace job requested]"
+            } else if browser_request {
+                step = browser::step_record(&text);
+                &step
+            } else {
+                &text
+            };
             store.append(agent, thread, &snapshot, saved_input, saved_reply)?;
             Ok(json!({"text":text}))
         }
