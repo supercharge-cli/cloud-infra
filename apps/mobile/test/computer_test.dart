@@ -133,7 +133,7 @@ void main() {
 
   test('status labels follow the focused tab', () {
     final s = ComputerState();
-    expect(s.usingLabel, 'Vectra is using Terminal');
+    expect(s.usingLabel, 'Vektail is using Terminal');
     expect(s.usingDetail, 'Waiting for commands');
     s.apply(ev({
       'type': 'computer',
@@ -153,7 +153,7 @@ void main() {
       'url': 'https://example.com',
       'label': 'Open example.com',
     }));
-    expect(s.usingLabel, 'Vectra is using Agent computer');
+    expect(s.usingLabel, 'Vektail is using Agent computer');
     expect(s.usingDetail, 'https://example.com');
     s.dispose();
   });

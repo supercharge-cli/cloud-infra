@@ -174,7 +174,7 @@ void open_checkout(DesktopState* state, FlMethodCall* call, FlValue* args) {
   gtk_window_set_transient_for(GTK_WINDOW(window), state->window);
   gtk_window_set_modal(GTK_WINDOW(window), TRUE);
   gtk_window_set_default_size(GTK_WINDOW(window), 720, 780);
-  gtk_window_set_title(GTK_WINDOW(window), "Vectra Cloud — Secure checkout");
+  gtk_window_set_title(GTK_WINDOW(window), "Vektail Cloud — Secure checkout");
   GtkWidget* header = gtk_header_bar_new();
   gtk_header_bar_set_title(GTK_HEADER_BAR(header), "Secure checkout");
   gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header), TRUE);

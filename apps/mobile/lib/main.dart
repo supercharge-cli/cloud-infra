@@ -253,7 +253,7 @@ class _VectraAppState extends State<VectraApp> with WidgetsBindingObserver {
       child: Consumer<SessionController>(
         builder: (context, s, _) {
           return MaterialApp.router(
-            title: 'Vectra Cloud',
+            title: 'Vektail Cloud',
             theme: Vc.dark(desktop: isDesktop),
             scrollBehavior: const MaterialScrollBehavior().copyWith(
               scrollbars: isDesktop,
@@ -265,7 +265,7 @@ class _VectraAppState extends State<VectraApp> with WidgetsBindingObserver {
                   value: Vc.overlay,
                   child: Scaffold(
                     backgroundColor: Vc.bg,
-                    body: BusyOverlay(message: 'Loading Vectra…'),
+                    body: BusyOverlay(message: 'Loading Vektail…'),
                   ),
                 );
               }

@@ -1,4 +1,4 @@
-# Vectra Cloud (Flutter)
+# Vektail Cloud (Flutter)
 
 First-party chat + console for hosted sandboxes. Talks only to the website API
 (`Authorization: Bearer`). The daemon `app` inbox is never called from the phone.
@@ -51,7 +51,7 @@ section navigation; files have search, an inline text preview, right-click actio
 native Save As dialogs, and authenticated archive export.
 
 The Linux runner embeds WebKitGTK over measured browser areas in the main window:
-website previews and the AI browser viewer stay inside Vectra. Chat HTTP(S) links
+website previews and the AI browser viewer stay inside Vektail. Chat HTTP(S) links
 open an internal Preview; only the explicit **Open in browser** action launches the
 system browser. The AI viewer retains its scoped loopback URL and control-lease
 checks, and closing it does not close a preview.

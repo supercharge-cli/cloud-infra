@@ -84,7 +84,7 @@ class _BillingScreenState extends State<BillingScreen> {
         'key': order['keyId'],
         'amount': order['amount'],
         'currency': order['currency'] ?? currency,
-        'name': 'Vectra Cloud',
+        'name': 'Vektail Cloud',
         'description': args.renew
             ? 'Renew ${args.instanceId}'
             : 'New instance ${args.name ?? ''}',
@@ -243,7 +243,7 @@ class _BillingScreenState extends State<BillingScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'VECTRA CLOUD',
+                        'VEKTAIL CLOUD',
                         style: TextStyle(
                           color: Vc.green,
                           fontSize: 11,

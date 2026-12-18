@@ -4,10 +4,10 @@ platform: linux
 version: ${VERSION}
 section: net
 priority: optional
-maintainer: Vectra Cloud
-vendor: Vectra Cloud
+maintainer: Vektail Cloud
+vendor: Vektail Cloud
 homepage: https://github.com/supercharge-cli/cloud-infra
-description: Vectra Cloud desktop client
+description: Vektail Cloud desktop client
 license: UNLICENSED
 contents:
   - src: ${PACKAGE_ROOT}/opt/vectra-cloud/

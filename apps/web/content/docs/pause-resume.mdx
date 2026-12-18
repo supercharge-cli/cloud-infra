@@ -5,7 +5,7 @@ description: What happens when your sandbox goes idle
 
 # Pause & resume
 
-Vectra follows the [E2B auto-resume](https://e2b.dev/docs/sandbox/auto-resume) lifecycle.
+Vektail follows the [E2B auto-resume](https://e2b.dev/docs/sandbox/auto-resume) lifecycle.
 
 ## Idle pause
 
@@ -55,7 +55,7 @@ Dashboard **Command pane**, **View logs**, **Update & restart**, and **Save & re
 
 Telegram long-poll runs **inside** the sandbox (same idea as [OpenClaw Telegram on E2B](https://e2b.dev/docs/agents/openclaw/openclaw-telegram)): a background channel runtime.
 
-When the VM is **paused**, that long-poll is frozen — a DM alone cannot wake the machine. Vectra arms a **host wake webhook** while paused. The next DM:
+When the VM is **paused**, that long-poll is frozen — a DM alone cannot wake the machine. Vektail arms a **host wake webhook** while paused. The next DM:
 
 1. Issues gateway SDK activity → E2B auto-resumes (or `Sandbox.connect` fallback).
 2. Restarts the coding daemon (thawed TCP to Telegram is stale; OpenClaw-style readiness poll).

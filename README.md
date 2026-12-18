@@ -1,4 +1,8 @@
-# Vectra Cloud (monorepo)
+# Vektail Cloud (monorepo)
+
+![Vektail](vektail.svg)
+
+**Give AI a computer.** Bring your own API key, switch between supported models, and run multiple agents in one Linux workspace. Use the terminal, preview or remote desktop to check the result. Your provider’s usage limits apply.
 
 **Closed source / proprietary.** Hosted AI coding sandboxes product.
 
@@ -170,7 +174,7 @@ New instances can use either the existing **XibeCode** image or the **Supercharg
 
 The Supercharge image is intentionally built and published by the repository owner’s local E2B workflow. This repository contains the application selection/configuration code and the exact [Supercharge E2B template contract](docs/supercharge-e2b-template.md), not a published image or embedded credentials. The image must expose the app-compatible daemon on `0.0.0.0:8790`, the wake/file-share service on `8788`, and the visible browser stream on `9223`. It must include `supercharge`, `sc`, Chromium, `agent-browser`, terminal/workspace tools, and the static `supercharge-superagent-server` binary.
 
-Supercharge provider setup remains a runtime operation through the Vectra `/setup` and instance configuration flows. Provider keys, custom OpenAI-compatible URLs, Telegram/Discord/Slack tokens, and the Vectra app secret are written into the selected sandbox overlay only; none are baked into the image. The web and mobile Computer pane continue to use the app-compatible browser routes, while workspace upload/download/share and public media routes preserve the selected runtime during wake and reattachment.
+Supercharge provider setup remains a runtime operation through the Vektail `/setup` and instance configuration flows. Provider keys, custom OpenAI-compatible URLs, Telegram/Discord/Slack tokens, and the Vektail app secret are written into the selected sandbox overlay only; none are baked into the image. The web and mobile Computer pane continue to use the app-compatible browser routes, while workspace upload/download/share and public media routes preserve the selected runtime during wake and reattachment.
 
 For **existing** instances, the dashboard offers an **opt-in** upgrade when npm has a
 newer `xibecode` than `xibecode -v` inside the sandbox:

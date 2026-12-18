@@ -5,6 +5,6 @@ void main() {
   testWidgets('app builds', (tester) async {
     await tester.pumpWidget(VectraApp());
     await tester.pump();
-    expect(find.textContaining('Vectra'), findsWidgets);
+    expect(find.textContaining('Vektail'), findsWidgets);
   });
 }

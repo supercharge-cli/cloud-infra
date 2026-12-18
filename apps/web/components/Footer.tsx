@@ -10,7 +10,7 @@ export function Footer() {
           <div className="col-span-2 md:col-span-1">
             <h3 className="mb-3 flex items-center gap-2 text-lg font-bold text-white">
               <Image src="/logo.png" alt="" width={36} height={36} className="h-9 w-9 rounded-lg object-cover" />
-              <span>Vectra<span className="text-orange-500">Cloud</span></span>
+              <span>Vektail<span className="text-orange-500">Cloud</span></span>
             </h3>
             <p className="text-sm leading-relaxed text-zinc-400">{BRAND.tagline}</p>
             <p className="mt-2 text-xs text-zinc-600">Proprietary · closed source</p>

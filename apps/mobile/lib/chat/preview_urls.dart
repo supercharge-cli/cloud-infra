@@ -1,4 +1,4 @@
-/// E2B public preview hosts. Vectra sandboxes serve as
+/// E2B public preview hosts. Vektail sandboxes serve as
 /// `https://{port}-{sandboxId}.e2b.app` (legacy `.e2b.dev` still accepted).
 const previewDomains = ['e2b.app', 'e2b.dev'];
 

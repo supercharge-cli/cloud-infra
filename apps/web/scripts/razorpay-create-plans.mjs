@@ -93,7 +93,7 @@ for (const size of sizes) {
     period: 'monthly',
     interval: 1,
     item: {
-      name: `Vectra Cloud sandbox · ${size.name}`,
+      name: `Vektail Cloud sandbox · ${size.name}`,
       amount,
       currency,
       description: `${size.cpu} vCPU, ${Math.round(size.memoryMb / 1024)} GB sandbox, billed monthly`,

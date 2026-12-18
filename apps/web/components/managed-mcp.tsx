@@ -199,7 +199,7 @@ export function ManagedMcpCard({ instanceId }: { instanceId: string }) {
 
       <div className="mcp-section">
         <h3>Shared reviewed catalog</h3>
-        <p className="mcp-hint">The same catalog appears in Supercharge desktop and Vectra. Connecting installs this pinned release only into the selected bot VM; it does not copy desktop plugins or credentials.</p>
+        <p className="mcp-hint">The same catalog appears in Supercharge desktop and Vektail. Connecting installs this pinned release only into the selected bot VM; it does not copy desktop plugins or credentials.</p>
         <label className="mcp-field">Catalog plugin
           <select value={selectedCatalog?.id ?? ''} onChange={(event) => { setCatalogId(event.target.value); setPluginId(event.target.value); setTrustConsent(false); }}>
             {!catalog.length && <option value="">No reviewed releases available</option>}

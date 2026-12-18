@@ -33,10 +33,10 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Chats'), findsOneWidget);
-    expect(find.text('Leave Vectra?'), findsNothing);
+    expect(find.text('Leave Vektail?'), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Leave Vectra?'), findsOneWidget);
+    expect(find.text('Leave Vektail?'), findsOneWidget);
     await tester.tap(find.text('Stay'));
     await tester.pumpAndSettle();
     expect(find.text('Chats'), findsOneWidget);
@@ -72,6 +72,6 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Open'), findsOneWidget);
-    expect(find.text('Leave Vectra?'), findsNothing);
+    expect(find.text('Leave Vektail?'), findsNothing);
   });
 }

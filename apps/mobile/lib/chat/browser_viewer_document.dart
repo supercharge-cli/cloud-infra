@@ -33,7 +33,7 @@ String browserViewerDocument({
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <meta name="referrer" content="no-referrer">
-<title>Control desktop · Vectra</title>
+<title>Control desktop · Vektail</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,sans-serif;color:#ecf2f5;background:#0b141a}
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}

@@ -291,7 +291,7 @@ class _VectraSidePanelState extends State<VectraSidePanel> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'VECTRA',
+                          'VEKTAIL',
                           style: TextStyle(
                             color: Vc.green,
                             fontSize: 11,
@@ -525,7 +525,7 @@ class _VectraSidePanelState extends State<VectraSidePanel> {
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
-                      'Vectra Cloud',
+                      'Vektail Cloud',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

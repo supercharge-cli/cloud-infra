@@ -114,7 +114,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 18),
                       const Text(
-                        'VECTRA',
+                        'VEKTAIL',
                         style: TextStyle(
                           color: Vc.green,
                           fontWeight: FontWeight.w800,

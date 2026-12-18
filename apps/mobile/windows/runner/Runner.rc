@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "cloud.vectra" "\0"
-            VALUE "FileDescription", "Vectra Cloud" "\0"
+            VALUE "FileDescription", "Vektail Cloud" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "vectra_cloud" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 cloud.vectra. All rights reserved." "\0"
             VALUE "OriginalFilename", "vectra_cloud.exe" "\0"
-            VALUE "ProductName", "Vectra Cloud" "\0"
+            VALUE "ProductName", "Vektail Cloud" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

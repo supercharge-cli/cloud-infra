@@ -11,7 +11,7 @@ cp "$out/stage/usr/share/icons/hicolor/512x512/apps/vectra-cloud.png" "$bundle/v
 cat > "$out/stage/usr/share/applications/vectra-cloud.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
-Name=Vectra Cloud
+Name=Vektail Cloud
 Exec=vectra-cloud
 Icon=vectra-cloud
 Categories=Network;Development;
@@ -45,7 +45,7 @@ cat > "$out/vectra-cloud-bin/PKGBUILD" <<PKG
 pkgname=vectra-cloud-bin
 pkgver=$VERSION
 pkgrel=1
-pkgdesc='Vectra Cloud desktop client'
+pkgdesc='Vektail Cloud desktop client'
 arch=('x86_64')
 url='https://github.com/$GITHUB_REPOSITORY'
 license=('custom')
@@ -56,7 +56,7 @@ package() {
   install -dm755 "\$pkgdir/opt/vectra-cloud" "\$pkgdir/usr/bin" "\$pkgdir/usr/share/applications"
   cp -a "\$srcdir/bundle/." "\$pkgdir/opt/vectra-cloud/"
   ln -s /opt/vectra-cloud/vectra_cloud "\$pkgdir/usr/bin/vectra-cloud"
-  printf '[Desktop Entry]\\nType=Application\\nName=Vectra Cloud\\nExec=vectra-cloud\\nIcon=vectra-cloud\\nCategories=Network;Development;\\nTerminal=false\\n' > "\$pkgdir/usr/share/applications/vectra-cloud.desktop"
+  printf '[Desktop Entry]\\nType=Application\\nName=Vektail Cloud\\nExec=vectra-cloud\\nIcon=vectra-cloud\\nCategories=Network;Development;\\nTerminal=false\\n' > "\$pkgdir/usr/share/applications/vectra-cloud.desktop"
   install -Dm644 "\$srcdir/bundle/vectra-cloud.png" "\$pkgdir/usr/share/icons/hicolor/512x512/apps/vectra-cloud.png"
 }
 PKG

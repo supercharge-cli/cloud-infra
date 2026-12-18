@@ -213,7 +213,7 @@ class _InstancesScreenState extends State<InstancesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Vectra Cloud',
+                  'Vektail Cloud',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,

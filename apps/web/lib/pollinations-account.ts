@@ -318,7 +318,7 @@ export async function fetchPollenProfile(token: string): Promise<{
     const rec = asRecord(data);
     if (status === 403) {
       scopeHint =
-        "Reconnect so Vectra can read Pollen balance (account:usage).";
+        "Reconnect so Vektail can read Pollen balance (account:usage).";
     }
     if (!ok || !rec) continue;
     username =

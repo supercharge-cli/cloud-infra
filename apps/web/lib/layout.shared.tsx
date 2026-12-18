@@ -6,7 +6,7 @@ export function baseOptions(): BaseLayoutProps {
     nav: {
       title: (
         <span className="font-bold">
-          Vectra<span className="text-orange-500">Cloud</span>
+          Vektail<span className="text-orange-500">Cloud</span>
         </span>
       ),
     },

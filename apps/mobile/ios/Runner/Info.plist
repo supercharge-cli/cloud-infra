@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Vectra Cloud</string>
+	<string>Vektail Cloud</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -46,9 +46,9 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Vectra saves images from your sandbox chat to the photo library.</string>
+	<string>Vektail saves images from your sandbox chat to the photo library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Vectra saves images from your sandbox chat to the photo library.</string>
+	<string>Vektail saves images from your sandbox chat to the photo library.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

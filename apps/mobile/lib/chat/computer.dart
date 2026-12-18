@@ -87,10 +87,10 @@ class ComputerState extends ChangeNotifier {
       (stillUrl != null && stillUrl!.isNotEmpty);
 
   String get usingLabel => isPreview
-      ? 'Vectra is showing Preview'
+      ? 'Vektail is showing Preview'
       : isBrowser
-      ? 'Vectra is using $screenLabel'
-      : 'Vectra is using Terminal';
+      ? 'Vektail is using $screenLabel'
+      : 'Vektail is using Terminal';
 
   String get usingDetail {
     if (isBrowser) {

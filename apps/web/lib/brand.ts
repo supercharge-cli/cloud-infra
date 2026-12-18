@@ -5,11 +5,11 @@
  * causes React hydration error #418 (text mismatch).
  */
 export const BRAND = {
-  name: 'Vectra Cloud',
-  shortName: 'Vectra',
-  tagline: 'Managed AI coding sandboxes',
+  name: 'Vektail Cloud',
+  shortName: 'Vektail',
+  tagline: 'Give AI a computer',
   description:
-    'Spin up a Supercharge sandbox from 2 vCPU / 4 GB. The first workspace is the free base size.',
+    'Bring your own API key, choose your model and run multiple agents on one cloud computer.',
   plan: {
     id: 'hosting-2c4g',
     /** Marketing label — no prices (prices are env-driven and loaded via API). */

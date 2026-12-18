@@ -54,7 +54,7 @@ class _PollenHubScreenState extends State<PollenHubScreen> {
         final url = await api.pollinationsConnectUrl();
         final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
         if (!ok) throw ApiException(0, 'Could not open the browser');
-        msg = 'Finish in the browser. Vectra will open when Pollen is connected.';
+        msg = 'Finish in the browser. Vektail will open when Pollen is connected.';
       });
 
   Future<void> _disconnect() async {

@@ -111,7 +111,7 @@ export async function startAutopayCheckout(opts: {
     const rzp = new Razorpay({
       key: created.keyId,
       subscription_id: created.subscription.id,
-      name: "Vectra Cloud",
+      name: "Vektail Cloud",
       description: `${created.size.name} sandbox · ${price} autopay`,
       prefill: { email: opts.email },
       notes: { product: "vectra-cloud" },

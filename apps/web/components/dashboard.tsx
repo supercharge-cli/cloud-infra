@@ -157,7 +157,7 @@ export function Dashboard({ email }: { email: string }) {
   >("all");
   const [logsLoading, setLogsLoading] = useState(false);
   const [busy, setBusy] = useState(false);
-  /** Opt-in CLI update offer (E2B / Vectra Cloud sandboxes). */
+  /** Opt-in CLI update offer (E2B / Vektail Cloud sandboxes). */
   const [cliUpdate, setCliUpdate] = useState<{
     current: string | null;
     latest: string | null;
@@ -343,7 +343,7 @@ export function Dashboard({ email }: { email: string }) {
         key: order.keyId,
         amount: order.amount,
         currency: order.currency,
-        name: "Vectra Cloud",
+        name: "Vektail Cloud",
         description:
           opts.purpose === "renew"
             ? `Renew instance · ${descPrice}`
@@ -1147,7 +1147,7 @@ export function Dashboard({ email }: { email: string }) {
         <div className="flex flex-wrap items-end justify-between gap-5">
           <div className="min-w-0">
             <p className="mb-3 flex items-center gap-2 text-xs font-semibold tracking-[0.17em] text-orange-300 uppercase">
-              <TerminalSquare aria-hidden="true" size={16} /> Vectra Cloud Console
+              <TerminalSquare aria-hidden="true" size={16} /> Vektail Cloud Console
             </p>
             <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl">Your workspaces</h1>
             <p className="mt-3 max-w-lg text-sm leading-6 text-zinc-300">Open a sandbox, build with your agents, and pick up where you left off.</p>

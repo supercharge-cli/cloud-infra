@@ -2,7 +2,7 @@
   "name": "@vectra/web",
   "version": "0.2.3",
   "private": true,
-  "description": "Vectra Cloud frontend — deploy on Vercel",
+  "description": "Vektail Cloud frontend — deploy on Vercel",
   "license": "UNLICENSED",
   "scripts": {
     "build:index": "node scripts/build-index.mjs",

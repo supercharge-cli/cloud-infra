@@ -29,9 +29,9 @@ export function SiteHeader({ initialUser }: { initialUser?: Me } = {}) {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-zinc-800/80 bg-black/80 backdrop-blur-md">
       <div className="mx-auto flex min-h-14 max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2">
-        <Link href="/" className="flex shrink-0 items-center gap-2 font-bold tracking-tight text-white" aria-label="Vectra Cloud home">
+        <Link href="/" className="flex shrink-0 items-center gap-2 font-bold tracking-tight text-white" aria-label="Vektail Cloud home">
           <Image src="/logo.png" alt="" width={36} height={36} className="h-9 w-9 rounded-lg object-cover" priority />
-          <span className="hidden sm:inline">Vectra<span className="text-orange-500">Cloud</span></span>
+          <span className="hidden sm:inline">Vektail<span className="text-orange-500">Cloud</span></span>
         </Link>
         <nav aria-label="Main navigation" className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-0.5 text-xs sm:gap-1 sm:text-sm">
           <Link

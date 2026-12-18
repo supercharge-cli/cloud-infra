@@ -1,4 +1,4 @@
-/** Vectra Cloud pricing — values come from env (with safe defaults). */
+/** Vektail Cloud pricing — values come from env (with safe defaults). */
 import {
   computeAccess,
   computeBillingStatus,

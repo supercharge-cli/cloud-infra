@@ -68,14 +68,14 @@ export function ConnectedClient({
         <h1 className="mt-2 text-2xl font-semibold">Pollen connected</h1>
         <p className="mt-3 text-sm leading-relaxed text-zinc-400">
           Pollinations is now the default for every workspace you create. Keys last about 7
-          days — reconnect anytime. {fromApp ? 'Opening Vectra…' : 'Open the Pollinations page for usage.'}
+          days — reconnect anytime. {fromApp ? 'Opening Vektail…' : 'Open the Pollinations page for usage.'}
         </p>
         {fromApp && openHref ? (
           <a
             href={openHref}
             className="mt-6 inline-flex w-full items-center justify-center rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-black"
           >
-            {tried ? 'Tap to open Vectra' : 'Open Vectra'}
+            {tried ? 'Tap to open Vektail' : 'Open Vektail'}
           </a>
         ) : null}
         <Link

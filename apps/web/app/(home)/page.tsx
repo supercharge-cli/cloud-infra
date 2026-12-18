@@ -54,7 +54,7 @@ const features = [
 ];
 
 const previews = [
-  { label: 'Agent', icon: Bot, title: 'Turn a prompt into working code', lines: ['You · Add a health check and test the API.', 'Vectra · Added GET /health and a regression test.', 'Result · 12 tests passed'] },
+  { label: 'Agent', icon: Bot, title: 'Turn a prompt into working code', lines: ['You · Add a health check and test the API.', 'Vektail · Added GET /health and a regression test.', 'Result · 12 tests passed'] },
   { label: 'Terminal', icon: Terminal, title: 'Work directly in the sandbox', lines: ['$ pwd', '/home/user/workspace', '$ npm test', 'PASS  12 tests passed'] },
   { label: 'Files', icon: FolderOpen, title: 'See what your agent changed', lines: ['workspace/', '  src/routes/health.ts', '  tests/health.test.ts', '  package.json'] },
 ] as const;
@@ -83,9 +83,9 @@ export default function HomePage() {
         <div className={styles.grid} aria-hidden="true" />
         <div className={styles.heroContent}>
           <div className={styles.intro}>
-            <p className={styles.eyebrow}><Cloud aria-hidden="true" size={16} /> VECTRA CLOUD</p>
+            <p className={styles.eyebrow}><Cloud aria-hidden="true" size={16} /> VEKTAIL CLOUD</p>
             <h1 id="vectra-hero" className={styles.title}>A cloud workspace<br className="hidden xl:block" /> for <em>AI agents.</em></h1>
-            <p className={styles.lead}>Give your coding agent a sandbox with a real terminal, files, and browser. Start from the web and come back to the same workspace when you’re ready.</p>
+            <p className={styles.lead}>Bring your own API key. Switch models and run multiple agents in one Linux workspace with a terminal, preview and remote desktop.</p>
             <div className={styles.actions}>
               <Link href={BRAND.signup} className={styles.primary}>Start for free <ArrowRight aria-hidden="true" size={17} /></Link>
               <Link href={BRAND.docsHome} className={styles.secondary}>Read the docs</Link>
@@ -95,7 +95,7 @@ export default function HomePage() {
 
           <div className={styles.preview}>
             <div className={styles.previewHeader}>
-              <span><PanelTop aria-hidden="true" size={16} /> Vectra workspace</span>
+              <span><PanelTop aria-hidden="true" size={16} /> Vektail workspace</span>
               <span className={styles.demoLabel}><i aria-hidden="true" /> Interactive demo</span>
             </div>
             <div className={styles.previewNav} role="group" aria-label="Choose a workspace preview">

@@ -3,7 +3,7 @@
   "version": "0.2.3",
   "private": true,
   "type": "module",
-  "description": "Vectra Cloud sandbox control plane — deploy on Railway / Coolify",
+  "description": "Vektail Cloud sandbox control plane — deploy on Railway / Coolify",
   "license": "UNLICENSED",
   "scripts": {
     "build": "rm -rf dist && tsc",

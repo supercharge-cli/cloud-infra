@@ -488,7 +488,7 @@ class AppPopScope extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Leave Vectra?'),
+        title: const Text('Leave Vektail?'),
         content: const Text(
           'The app will close. Running sandbox tasks keep going in a live notification.',
         ),

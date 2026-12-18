@@ -168,7 +168,7 @@ class _InlineBrowserViewState extends State<InlineBrowserView>
       color: Vc.bg,
       child: Center(
         child: Text(
-          'Loading browser in Vectra…',
+          'Loading browser in Vektail…',
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ),
