@@ -18,7 +18,10 @@ export async function syncBots(instance: Instance): Promise<void> {
   const current = await vectraBotJson<{ bots?: Array<{ id: string }> }>(currentResponse, 'Vectra bot list unavailable');
   const known = new Set((current.bots || []).map((bot) => bot.id));
   for (const bot of bots) {
-    const body = JSON.stringify({ id: bot.id, name: bot.name, instructions: bot.instructions });
+    const body = JSON.stringify({
+      id: bot.id, name: bot.name, instructions: bot.instructions,
+      ...(bot.settings ? { model: bot.settings.model ?? '' } : {}),
+    });
     const create = !known.has(bot.id);
     let response = await vectraBotFetch(instance, create ? '/api/bots' : `/api/bots/${encodeURIComponent(bot.id)}`, {
       method: known.has(bot.id) ? 'PATCH' : 'POST',

@@ -1,17 +1,24 @@
 import { NextResponse } from 'next/server';
 import { requireChatInstance } from '@/lib/app-chat';
-import { botsEnabled, syncBots, validBot } from '@/lib/bot-service';
+import { botsEnabled, syncBots } from '@/lib/bot-service';
+import { listBots } from '@/lib/bots';
+import { groupMessageView, resolveGroupTargets } from '@/lib/group-routing';
 import { vectraBot, vectraBotFetch, vectraBotJson, vectraThreadMessages } from '@/lib/vectra-bot-api';
 import type { Instance } from '@/lib/store';
 
-async function groupThread(instance: Instance): Promise<string> {
-  let main: Awaited<ReturnType<typeof vectraBot>>;
-  try { main = await vectraBot(instance, 'main'); }
-  catch { await syncBots(instance); main = await vectraBot(instance, 'main'); }
-  const existing = main.tasks?.find((task) => task.title === 'Agent group' && !task.archivedAt);
+const GROUP_TITLE = 'Agent group';
+
+async function groupThread(instance: Instance, botId: string): Promise<string> {
+  let record: Awaited<ReturnType<typeof vectraBot>>;
+  try { record = await vectraBot(instance, botId); }
+  catch {
+    if (botId === 'main') { await syncBots(instance); record = await vectraBot(instance, botId); }
+    else throw new Error('Vectra agent is unavailable');
+  }
+  const existing = record.tasks?.find((task) => task.title === GROUP_TITLE && !task.archivedAt);
   if (existing) return existing.threadId;
-  const created = await vectraBotFetch(instance, '/api/bots/main/tasks', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Agent group' }),
+  const created = await vectraBotFetch(instance, `/api/bots/${encodeURIComponent(botId)}/tasks`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: GROUP_TITLE }),
   });
   const data = await vectraBotJson<{ threadId?: string }>(created, 'Could not open the Vectra group thread');
   if (!data.threadId) throw new Error('Could not open the Vectra group thread');
@@ -26,19 +33,36 @@ export async function GET(_req: Request, ctx: GroupCtx) {
   if (!gate.ok) return gate.response;
   if (!botsEnabled(gate.inst)) return NextResponse.json({ error: 'Shared agents require Supercharge E2B' }, { status: 404 });
   try {
-    const threadId = await groupThread(gate.inst);
-    const data = await vectraThreadMessages(gate.inst, threadId);
-    const sessionRes = await vectraBotFetch(gate.inst, `/api/threads/${encodeURIComponent(threadId)}/session`);
-    const session = await vectraBotJson<{ busy?: boolean; queued?: number }>(sessionRes, 'Vectra group status unavailable');
-    return NextResponse.json({
-      messages: (data.messages || []).map((row) => ({
-        id: String(row.id || ''), text: typeof row.text === 'string' ? row.text : '',
-        senderBotId: row.role === 'user' ? null : 'main', sessionId: threadId,
-        createdAt: typeof row.at === 'number' ? row.at : 0,
-      })).filter((row) => row.id && row.text),
-      activity: session.busy ? [{ botId: 'main', sessionId: threadId, state: 'working' }] : [],
-      threadId,
-    }, { headers: { 'cache-control': 'no-store' } });
+    const threadId = await groupThread(gate.inst, 'main');
+    const directory = await listBots(gate.inst);
+    const listed = await vectraBotFetch(gate.inst, '/api/bots');
+    const host = await vectraBotJson<{ bots?: Array<{ id: string; name?: string; busy?: boolean; tasks?: Array<{ threadId: string; title?: string; archivedAt?: number; busy?: boolean }> }> }>(listed, 'Vectra group status unavailable');
+    const names = new Map(directory.map((bot) => [bot.id, bot.name]));
+    const seen = new Set<string>();
+    const messages: Array<{ id: string; text: string; senderBotId: string | null; senderName: string | null; sessionId: string; createdAt: number }> = [];
+    const activity: Array<{ botId: string; sessionId: string; state: string }> = [];
+    const speakers = host.bots?.length ? host.bots : [{ id: 'main', tasks: [{ threadId, title: GROUP_TITLE }] }];
+    for (const bot of speakers) {
+      const task = bot.tasks?.find((item) => item.title === GROUP_TITLE && !item.archivedAt);
+      if (!task?.threadId) continue;
+      const name = names.get(bot.id) || bot.name || bot.id;
+      if (bot.busy || task.busy) activity.push({ botId: bot.id, sessionId: task.threadId, state: 'working' });
+      let rows: Array<Record<string, unknown>> = [];
+      try { rows = (await vectraThreadMessages(gate.inst, task.threadId)).messages || []; }
+      catch { if (bot.id === 'main') throw new Error('Vectra group chat is unavailable'); }
+      for (const row of rows) {
+        const id = String(row.id || '');
+        const text = typeof row.text === 'string' ? row.text : '';
+        if (!id || !text) continue;
+        const key = row.role === 'user' && typeof row.clientId === 'string' && row.clientId ? `user:${row.clientId}` : `${bot.id}:${id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const speaker = groupMessageView(row.role, { id: bot.id, name });
+        messages.push({ id, text, ...speaker, sessionId: task.threadId, createdAt: typeof row.at === 'number' ? row.at : 0 });
+      }
+    }
+    messages.sort((a, b) => a.createdAt - b.createdAt);
+    return NextResponse.json({ messages, activity, threadId }, { headers: { 'cache-control': 'no-store' } });
   } catch {
     return NextResponse.json({ error: 'Vectra group chat is reconnecting. Your messages remain in the workspace.' }, { status: 502 });
   }
@@ -59,23 +83,21 @@ export async function POST(req: Request, ctx: GroupCtx) {
   }
   try {
     await syncBots(gate.inst);
-    const threadId = await groupThread(gate.inst);
-    const mentionNames: string[] = [];
-    for (const mention of (body.mentions as string[] | undefined) || []) {
-      if (await validBot(gate.inst, mention)) {
-        const bot = await vectraBot(gate.inst, mention);
-        mentionNames.push(bot.name);
-      }
+    const directory = await listBots(gate.inst);
+    const targets = resolveGroupTargets(body.text.trim(), body.mentions, directory.map((bot) => ({ id: bot.id, name: bot.name })));
+    let threadId = '';
+    let queued = false;
+    for (const botId of targets) {
+      const targetThread = await groupThread(gate.inst, botId);
+      if (!threadId) threadId = targetThread;
+      const response = await vectraBotFetch(gate.inst, `/api/bots/${encodeURIComponent(botId)}/messages`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: body.text.trim(), threadId: targetThread, clientId: body.requestId }),
+      });
+      const accepted = await vectraBotJson<{ queued?: boolean }>(response, 'Vectra could not accept the group message');
+      queued = queued || accepted.queued === true;
     }
-    const text = mentionNames.length
-      ? `${body.text.trim()}\n\nTagged agents: ${mentionNames.join(', ')}.`
-      : body.text.trim();
-    const response = await vectraBotFetch(gate.inst, '/api/bots/main/messages', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, threadId, clientId: body.requestId }),
-    });
-    const accepted = await vectraBotJson<{ queued?: boolean }>(response, 'Vectra could not accept the group message');
-    return NextResponse.json({ ok: true, threadId, queued: accepted.queued === true }, { headers: { 'cache-control': 'no-store' } });
+    return NextResponse.json({ ok: true, threadId, targets, queued }, { headers: { 'cache-control': 'no-store' } });
   } catch {
     return NextResponse.json({ error: 'Message could not be confirmed. Retry to check the same message without duplicating it.' }, { status: 502 });
   }

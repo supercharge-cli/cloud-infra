@@ -22,6 +22,7 @@ import { githubMcpTokenCommand } from "./github-token-read.js";
 import { deleteAfterKill, killWithPreStop, prepareMigration } from "./pre-stop.js";
 import { CHAT_BIN, HOST_BIN, HOST_PORT, HOST_DIR, chatDigestCommand, hostDigestCommand, hostReuseProbeScript, hostStartScript, loadChatBinary, loadHostBinary, validLabel, validSessionToken } from "./vectrabot-host.js";
 import { isVectrabotApiMethodAllowed } from "./vectrabot-api.js";
+import { startRoutineScheduler, tickRoutines, type RoutineView } from "./routine-scheduler.js";
 
 type SandboxLike = {
   sandboxId?: string;
@@ -227,6 +228,8 @@ const previewDomain =
 const maxExportBytes =
   Math.max(1, Number(process.env.XIBECODE_EXPORT_MAX_MB || 64)) * 1024 * 1024;
 const sessions = new Map<string, SessionRecord>();
+const routineCache = new Map<string, RoutineView[]>();
+const routineClaims = new Map<string, number>();
 const browserVncTickets = new Map<
   string,
   { sessionId: string; handoffId: string; botId: string; expiresAt: number }
@@ -2541,7 +2544,7 @@ const server = createServer(async (req, res) => {
     // workspace host. Keep the destination fixed to the sandbox's host port;
     // callers cannot supply a URL or arbitrary host path.
     const vectraApiMatch = url.pathname.match(
-      /^\/sessions\/([^/]+)\/vectrabot-api(\/api\/(?:bots(?:\/[^/]+(?:\/(?:messages|interrupt|tasks(?:\/[^/]+)?|profile|settings))?)?|threads\/[^/]+\/(?:messages|session|open|respond)|providers(?:\/[^/]+)?))$/,
+      /^\/sessions\/([^/]+)\/vectrabot-api(\/api\/(?:bots(?:\/[^/]+(?:\/(?:messages|interrupt|tasks(?:\/[^/]+)?|profile|settings))?)?|threads\/[^/]+\/(?:messages|session|open|respond)|providers(?:\/[^/]+)?|routines(?:\/[A-Za-z0-9_-]{1,128}(?:\/run)?)?))$/,
     );
     if (vectraApiMatch) {
       const sessionId = decodeURIComponent(vectraApiMatch[1] || "");
@@ -3020,6 +3023,59 @@ if (maxContinuousMs > 0) {
     }
   }, tickMs).unref?.();
 }
+
+startRoutineScheduler({
+  intervalMs: Number(process.env.VECTRA_ROUTINE_SCHEDULER_MS || 60_000),
+  tick: async () => {
+    const workspaces = [...sessions.values()].filter((session) => session.runtime === "supercharge");
+    if (!workspaces.length) return;
+    await tickRoutines({
+      now: Date.now(),
+      workspaces: await Promise.all(workspaces.map(async (session) => {
+        let state = "unknown";
+        try { state = String((await Sandbox.getInfo(session.sandboxId)).state || "unknown"); }
+        catch { state = "unknown"; }
+        return { id: session.sessionId, runtime: session.runtime, state };
+      })),
+      cache: routineCache,
+      claimed: routineClaims,
+      list: async (id) => {
+        const session = sessions.get(id);
+        if (!session) return [];
+        const data = await superchargeDaemonFetch(session, "/api/routines", { signal: AbortSignal.timeout(20_000) });
+        if (!data.ok) throw new Error(`routine list ${data.status}`);
+        const body = await data.json() as { routines?: RoutineView[] };
+        return Array.isArray(body.routines) ? body.routines : [];
+      },
+      wake: async (id) => {
+        const session = sessions.get(id);
+        if (session) await ensureSandboxRunning(session);
+      },
+      arm: async (id, routineId) => {
+        const session = sessions.get(id);
+        if (!session) return;
+        const res = await superchargeDaemonFetch(session, `/api/routines/${encodeURIComponent(routineId)}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ enabled: true }),
+          signal: AbortSignal.timeout(20_000),
+        });
+        if (!res.ok) throw new Error(`routine arm ${res.status}`);
+      },
+      run: async (id, routineId) => {
+        const session = sessions.get(id);
+        if (!session) return;
+        const res = await superchargeDaemonFetch(session, `/api/routines/${encodeURIComponent(routineId)}/run`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: "{}",
+          signal: AbortSignal.timeout(30_000),
+        });
+        if (!res.ok) throw new Error(`routine run ${res.status}`);
+      },
+    });
+  },
+});
 
 server.listen(port, "0.0.0.0", () => {
   console.log(`[xibecode-e2b-gateway] listening on http://0.0.0.0:${port}`);

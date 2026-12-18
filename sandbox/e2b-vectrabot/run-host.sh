@@ -4,6 +4,9 @@
 # host.pid / host.sha / chat.sha let a later attach reuse this process instead
 # of restarting it. The shell stays in the foreground for the supervisor.
 set -u
+if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] && [ -d /opt/ms-playwright ]; then
+  export PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+fi
 sudo -n /opt/vectrabot/lockdown.sh || true
 D=/home/user/.vectrabot
 mkdir -p "$D/bin" /home/user/workspace

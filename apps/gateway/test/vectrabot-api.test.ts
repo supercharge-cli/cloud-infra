@@ -13,6 +13,13 @@ test('Vectra API bridge permits chat, status, and bot profile routes only', () =
     ['POST', '/api/bots/main/interrupt'],
     ['PATCH', '/api/bots/main'],
     ['PATCH', '/api/bots/main/tasks/thread_123'],
+    ['GET', '/api/routines'],
+    ['GET', '/api/routines/rtn_abc'],
+    ['POST', '/api/routines'],
+    ['PATCH', '/api/routines/rtn_abc'],
+    ['PUT', '/api/routines/rtn_abc'],
+    ['DELETE', '/api/routines/rtn_abc'],
+    ['POST', '/api/routines/rtn_abc/run'],
   ]) assert.equal(isVectrabotApiMethodAllowed(method, path), true, `${method} ${path}`);
 });
 
@@ -22,6 +29,11 @@ test('Vectra API bridge rejects arbitrary workspace, admin, and write routes', (
     ['GET', '/api/threads/thread_123/secret'],
     ['POST', '/api/bots/main/profile'],
     ['DELETE', '/api/bots/main'],
+    ['PUT', '/api/routines'],
+    ['DELETE', '/api/routines'],
+    ['POST', '/api/routines/rtn_abc'],
+    ['GET', '/api/routines/rtn_abc/run'],
+    ['POST', '/api/routines/../run'],
     ['POST', '/v1/chat'],
     ['GET', '/api/bots/../../etc/passwd'],
   ]) assert.equal(isVectrabotApiMethodAllowed(method, path), false, `${method} ${path}`);

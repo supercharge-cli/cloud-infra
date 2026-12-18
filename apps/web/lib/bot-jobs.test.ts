@@ -12,7 +12,7 @@ function fixture() {
   const source = readFileSync(new URL('./bot-jobs.ts', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '').replace(/export /g, '');
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
   const deliveries: any[] = [];
-  const api = new Function('getDb', 'getBot', 'nanoid', 'vectraThread', 'vectraBotFetch', 'vectraBotJson', `${js};return {createBotJob, deliverBotJob};`)(
+  const api = new Function('getDb', 'getBot', 'nanoid', 'vectraThread', 'vectraBotFetch', 'vectraBotJson', `${js};return {createBotJob, deliverBotJob, jobResultText, JOB_RESULT_MARKER};`)(
     async () => ({ collection: () => collection }), async (_: unknown, id: string) => ['main', 'github', 'alpha', 'beta'].includes(id) ? { id } : null,
     () => `job-${++seq}`, async (_: unknown, id: string) => `thread-${id}`,
     async (_: unknown, path: string, init: any) => { deliveries.push({path,...JSON.parse(init.body)}); return { ok: true }; },
@@ -53,4 +53,15 @@ test('specialist may delegate to Main and duplicate IDs cannot cross origins', a
   assert.equal(first.job.id, same.job.id); assert.equal(jobs.length, 1);
   await assert.rejects(api.createBotJob(instance, 'main', 'synthesize', 'request-two', { botId: 'beta', sessionId: 'beta-group' }), /already been used/);
   await assert.rejects(api.createBotJob(instance, 'alpha', 'self loop', 'request-self', sender), /different/);
+});
+
+test('job results are marked reports and cannot start with /work', () => {
+  const { api } = fixture();
+  const plain = api.jobResultText('scout', 'Done looking.');
+  const nested = api.jobResultText('scout', '/work /work dig deeper');
+  assert.equal(plain.startsWith(api.JOB_RESULT_MARKER), true);
+  assert.equal(nested.startsWith('/work'), false);
+  assert.match(plain, /Completed task for scout/);
+  assert.equal(nested.includes('/work'), false);
+  assert.match(nested, /dig deeper/);
 });

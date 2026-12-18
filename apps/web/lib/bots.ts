@@ -1,6 +1,9 @@
 import { nanoid } from 'nanoid';
+import { botModel } from './bot-policy';
 import { getDb } from './mongodb';
 import type { Instance } from './store';
+
+
 
 export const MAIN_BOT = 'main';
 export const GITHUB_BOT = 'github';
@@ -24,6 +27,7 @@ export type Bot = {
   createdAt: string;
   updatedAt: string;
   createKey?: string;
+  settings?: { model?: string };
 };
 
 export type BotInput = {
@@ -32,6 +36,7 @@ export type BotInput = {
   instructions?: string;
   defaultFolder?: string;
   createKey?: string;
+  settings?: { model?: string };
 };
 
 export class BotInputError extends Error {}
@@ -72,6 +77,11 @@ export function botInstructions(value: unknown): string {
     throw new BotInputError('Instructions must be at most 16,000 characters');
   }
   return value.trim();
+}
+
+function modelSetting(value: unknown): string {
+  try { return botModel(value); }
+  catch (error) { throw new BotInputError((error as Error).message); }
 }
 
 export function botFolder(value: unknown, id: string): string {
@@ -192,10 +202,12 @@ export async function createBot(instance: Instance, input: BotInput, creatorBotI
   if (id === MAIN_BOT || id === GITHUB_BOT) throw new Error('Could not allocate a bot ID');
   const defaultFolder = botFolder(input.defaultFolder, id);
   const now = new Date().toISOString();
+  const settings = input.settings ? { model: modelSetting(input.settings.model) } : undefined;
   const bot: Bot = {
     id, instanceId: instance.id, userId: instance.userId, name, icon, instructions, defaultFolder,
     creatorBotId, revision: 1, archived: false, createdAt: now, updatedAt: now,
     ...(key ? { createKey: key } : {}),
+    ...(settings ? { settings } : {}),
   };
   try { await collection.insertOne(bot); }
   catch (error) {
@@ -243,6 +255,12 @@ export async function updateBot(
   if (patch.defaultFolder !== undefined) {
     changes.defaultFolder = id === MAIN_BOT && patch.defaultFolder === WORKSPACE
       ? WORKSPACE : botFolder(patch.defaultFolder, id);
+  }
+  if (patch.settings !== undefined) {
+    if (!patch.settings || typeof patch.settings !== 'object' || Array.isArray(patch.settings)) {
+      throw new BotInputError('Invalid model settings');
+    }
+    changes.settings = { ...(current.settings || {}), model: modelSetting(patch.settings.model) };
   }
   if (patch.archived !== undefined) changes.archived = patch.archived;
   const db = await getDb();

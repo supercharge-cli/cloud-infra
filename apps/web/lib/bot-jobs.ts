@@ -73,6 +73,16 @@ export async function createBotJob(
   return { bot, job };
 }
 
+/** Report prefix so a returned job result cannot start another /work turn. */
+export const JOB_RESULT_MARKER = '[Vectra task report]';
+
+export function jobResultText(recipientBotId: string, reply: string): string {
+  let body = reply.trim();
+  while (/^\/work(?:\s|$)/i.test(body)) body = body.replace(/^\/work\s*/i, '').trim();
+  const text = `${JOB_RESULT_MARKER} Completed task for ${recipientBotId}:\n\n${body}`;
+  return text.startsWith('/work') ? `${JOB_RESULT_MARKER}\n${body}` : text;
+}
+
 export async function deliverBotJob(instance: Instance, job: BotJob): Promise<void> {
   if (job.status !== 'queued') return;
   const res = await vectraBotFetch(instance, `/api/bots/${encodeURIComponent(job.recipientBotId)}/messages`, {
@@ -95,7 +105,7 @@ export async function refreshBotJob(instance: Instance, job: BotJob): Promise<Bo
       const delivery = await vectraBotFetch(instance, `/api/bots/${encodeURIComponent(job.senderBotId)}/messages`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ clientId: `${job.id}-result`, threadId: job.senderSessionId,
-          text: `Completed task for ${job.recipientBotId}:\n\n${job.reply}` }),
+          text: jobResultText(job.recipientBotId, job.reply) }),
       });
       await vectraBotJson(delivery, 'Task result could not be returned to the requesting agent');
       const db = await getDb();

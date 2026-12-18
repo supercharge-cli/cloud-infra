@@ -29,6 +29,8 @@ const template = Template({ fileContextPath: here })
       "chmod 755 /usr/local/bin/supercharge",
       "ln -sfn supercharge /usr/local/bin/sc",
       "/usr/local/bin/supercharge --version",
+      // Every rebuilt sandbox needs X11 mouse, keyboard, and screenshot tools.
+      "command -v xdotool >/dev/null && command -v scrot >/dev/null || (apt-get update && apt-get install -y --no-install-recommends xdotool scrot && rm -rf /var/lib/apt/lists/*)",
     ],
     { user: "root" },
   )

@@ -2,7 +2,7 @@ import { ensureInbox } from './app-chat';
 import { gatewaySessionFetch } from './gateway-client';
 import type { Instance } from './store';
 
-const apiPath = /^\/api\/(?:bots(?:\/[^/?#]+(?:\/(?:messages|interrupt|tasks(?:\/[^/?#]+)?|profile|settings))?)?|threads\/[^/?#]+\/(?:messages|session|open|respond))$/;
+const apiPath = /^\/api\/(?:bots(?:\/[^/?#]+(?:\/(?:messages|interrupt|tasks(?:\/[^/?#]+)?|profile|settings))?)?|threads\/[^/?#]+\/(?:messages|session|open|respond)|routines(?:\/[A-Za-z0-9_-]{1,128}(?:\/run)?)?)$/;
 
 /** Authenticated server-to-server access to the Vectra host inside an E2B workspace. */
 export async function vectraBotFetch(
