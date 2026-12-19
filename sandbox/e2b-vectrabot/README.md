@@ -33,10 +33,10 @@ aliases to those IDs:
 
 | Size | Template | Template ID | Override env |
 | --- | --- | --- | --- |
-| 2 vCPU / 4 GiB | `vektail-v1487-2c4g` | `1fe9zmsgeaey82xbu3fk` | `SUPERCHARGE_E2B_TEMPLATE_2C4G` |
-| 4 vCPU / 8 GiB | `vektail-v1487-4c8g` | `3dof79xff8ktfe8m0kkp` | `SUPERCHARGE_E2B_TEMPLATE` |
-| 8 vCPU / 8 GiB | `vektail-v1487-8c8g` | `kr944495lpxvshlfiu9c` | `SUPERCHARGE_E2B_TEMPLATE_8C8G` |
-| 16 vCPU / 16 GiB | `vektail-v1487-16c16g` | `0gu4pr48472fkbfygrnw` | `SUPERCHARGE_E2B_TEMPLATE_16C16G` |
+| 2 vCPU / 4 GiB | `vektail-v1487-2c4g` | `161onxm2wtj5mgowvf28` | `SUPERCHARGE_E2B_TEMPLATE_2C4G` |
+| 4 vCPU / 8 GiB | `vektail-v1487-4c8g` | `lcpq8k0sk5xn77hddee0` | `SUPERCHARGE_E2B_TEMPLATE` |
+| 8 vCPU / 8 GiB | `vektail-v1487-8c8g` | `aharz73xmxwjubaw3t91` | `SUPERCHARGE_E2B_TEMPLATE_8C8G` |
+| 16 vCPU / 16 GiB | `vektail-v1487-16c16g` | `qcki09jc6jgc6pwpqe0f` | `SUPERCHARGE_E2B_TEMPLATE_16C16G` |
 
 The previous templates remain available under the `vectrabot-v2-*` aliases.
 
