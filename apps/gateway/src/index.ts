@@ -780,21 +780,29 @@ const SANDBOX_TEMPLATE_IDS: Record<string, string> = {
   "anishs-project-34f4/vectrabot-8c8g": "e9audeqyndp3nl2pq72z",
   "vectrabot-16c16g": "zaz2e9qaa8inkpoa6rf3",
   "anishs-project-34f4/vectrabot-16c16g": "zaz2e9qaa8inkpoa6rf3",
+  "vektail-v1487-2c4g": "1fe9zmsgeaey82xbu3fk",
+  "anishs-project-34f4/vektail-v1487-2c4g": "1fe9zmsgeaey82xbu3fk",
   "vectrabot-v2-2c4g": "a6xnkqf2i33azou2zsr2",
   "anishs-project-34f4/vectrabot-v2-2c4g": "a6xnkqf2i33azou2zsr2",
+  "vektail-v1487-4c8g": "3dof79xff8ktfe8m0kkp",
+  "anishs-project-34f4/vektail-v1487-4c8g": "3dof79xff8ktfe8m0kkp",
   "vectrabot-v2-4c8g": "6tsnjqaz6a1o7bi8wrip",
   "anishs-project-34f4/vectrabot-v2-4c8g": "6tsnjqaz6a1o7bi8wrip",
+  "vektail-v1487-8c8g": "kr944495lpxvshlfiu9c",
+  "anishs-project-34f4/vektail-v1487-8c8g": "kr944495lpxvshlfiu9c",
   "vectrabot-v2-8c8g": "pj5lz1c79loflttws63g",
   "anishs-project-34f4/vectrabot-v2-8c8g": "pj5lz1c79loflttws63g",
+  "vektail-v1487-16c16g": "0gu4pr48472fkbfygrnw",
+  "anishs-project-34f4/vektail-v1487-16c16g": "0gu4pr48472fkbfygrnw",
   "vectrabot-v2-16c16g": "wjq7uzmygecwhgw94ctw",
   "anishs-project-34f4/vectrabot-v2-16c16g": "wjq7uzmygecwhgw94ctw",
 };
 
 const SANDBOX_TEMPLATES: Record<string, string> = {
-  "2:4096": process.env.SUPERCHARGE_E2B_TEMPLATE_2C4G?.trim() || "a6xnkqf2i33azou2zsr2",
-  "4:8192": process.env.SUPERCHARGE_E2B_TEMPLATE?.trim() || "6tsnjqaz6a1o7bi8wrip",
-  "8:8192": process.env.SUPERCHARGE_E2B_TEMPLATE_8C8G?.trim() || "pj5lz1c79loflttws63g",
-  "16:16384": process.env.SUPERCHARGE_E2B_TEMPLATE_16C16G?.trim() || "wjq7uzmygecwhgw94ctw",
+  "2:4096": process.env.SUPERCHARGE_E2B_TEMPLATE_2C4G?.trim() || "1fe9zmsgeaey82xbu3fk",
+  "4:8192": process.env.SUPERCHARGE_E2B_TEMPLATE?.trim() || "3dof79xff8ktfe8m0kkp",
+  "8:8192": process.env.SUPERCHARGE_E2B_TEMPLATE_8C8G?.trim() || "kr944495lpxvshlfiu9c",
+  "16:16384": process.env.SUPERCHARGE_E2B_TEMPLATE_16C16G?.trim() || "0gu4pr48472fkbfygrnw",
 };
 
 function sandboxTemplate(name: string): string {

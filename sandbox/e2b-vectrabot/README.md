@@ -21,8 +21,7 @@ Build (E2B Pro, `E2B_API_KEY` set):
 node build.mjs vectrabot-workspace
 ```
 
-The gateway's default Supercharge template is `vectrabot-workspace`;
-`SUPERCHARGE_E2B_TEMPLATE` still overrides it.
+The gateway uses the templates in the size table below. They include Supercharge v1.4.87 and the Vektail host from commit `aa1f980`. An environment override takes precedence over the matching default.
 
 ## Sizes
 
@@ -34,12 +33,12 @@ aliases to those IDs:
 
 | Size | Template | Template ID | Override env |
 | --- | --- | --- | --- |
-| 2 vCPU / 4 GiB | `vectrabot-v2-2c4g` | `a6xnkqf2i33azou2zsr2` | `SUPERCHARGE_E2B_TEMPLATE_2C4G` |
-| 4 vCPU / 8 GiB | `vectrabot-v2-4c8g` | `6tsnjqaz6a1o7bi8wrip` | `SUPERCHARGE_E2B_TEMPLATE` |
-| 8 vCPU / 8 GiB | `vectrabot-v2-8c8g` | `pj5lz1c79loflttws63g` | `SUPERCHARGE_E2B_TEMPLATE_8C8G` |
-| 16 vCPU / 16 GiB | `vectrabot-v2-16c16g` | `wjq7uzmygecwhgw94ctw` | `SUPERCHARGE_E2B_TEMPLATE_16C16G` |
+| 2 vCPU / 4 GiB | `vektail-v1487-2c4g` | `1fe9zmsgeaey82xbu3fk` | `SUPERCHARGE_E2B_TEMPLATE_2C4G` |
+| 4 vCPU / 8 GiB | `vektail-v1487-4c8g` | `3dof79xff8ktfe8m0kkp` | `SUPERCHARGE_E2B_TEMPLATE` |
+| 8 vCPU / 8 GiB | `vektail-v1487-8c8g` | `kr944495lpxvshlfiu9c` | `SUPERCHARGE_E2B_TEMPLATE_8C8G` |
+| 16 vCPU / 16 GiB | `vektail-v1487-16c16g` | `0gu4pr48472fkbfygrnw` | `SUPERCHARGE_E2B_TEMPLATE_16C16G` |
 
-The previous defaults were the vectra-supervised-v1481-* templates (2c4g mctmof6o9o7d08or2jjp, 4c8g qdvt8ld3bmvfmoh88c26, 8c8g xidd9suu9tqeffhf9swz, 16c16g 0jtpdtzvh9dv15kxeh9f), and an env override set in Coolify takes precedence over these defaults.
+The previous templates remain available under the `vectrabot-v2-*` aliases.
 
 When no size is requested, the gateway uses the 4 vCPU / 8 GiB template.
 16 vCPU / 16 GiB is the E2B Pro cap; `build.mjs` refuses anything larger. Build a
@@ -49,7 +48,7 @@ size with:
 VECTRABOT_TEMPLATE_CPU=16 VECTRABOT_TEMPLATE_MEMORY_MB=16384 node build.mjs vectrabot-16c16g
 ```
 
-Disk is set at build time too, never by `Sandbox.create`. The vectrabot-v2-* size templates were built with `VECTRABOT_TEMPLATE_MIN_FREE_DISK_MB=51200` and have a 54 GiB device with about 51 GiB free. That setting asks
+Disk is set at build time too, never by `Sandbox.create`. The current size templates were built with `VECTRABOT_TEMPLATE_MIN_FREE_DISK_MB=51200` and have a 54 GiB device with about 51 GiB free. That setting asks
 for the Pro maximum of 50 GiB free; it needs `e2b` >= 2.49 (the gateway lockfile
 pins 2.46, so build from a scratch install of a newer `e2b`).
 
